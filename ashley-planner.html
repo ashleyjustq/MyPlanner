@@ -1143,6 +1143,19 @@
   .shop-add-in{border:none;background:transparent;color:var(--accent-ink,#1D5F7A);font-family:inherit;font-size:13px;font-weight:600;padding:8px 2px;cursor:pointer;}
   @media (max-width:640px){ .shop-dept-select{max-width:92px;} }
   @media (prefers-reduced-motion:reduce){ .shop-chev{transition:none;} }
+  /* ---- Medications editor ---- */
+  .meds-edit-card{max-height:88vh;overflow-y:auto;}
+  .med-edit{background:#F5F2FA;border-radius:16px;padding:12px;margin:10px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .med-edit.inactive{opacity:.55;}
+  .med-edit label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+  .med-edit input,.med-edit select{border:1.5px solid var(--border);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:16px;background:#fff;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400;width:100%;box-sizing:border-box;}
+  .med-edit .full{grid-column:1/-1;}
+  .med-edit-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .med-edit-foot .tgl{flex-direction:row;align-items:center;gap:6px;text-transform:none;font-size:13px;color:var(--ink);font-weight:500;}
+  .med-edit-foot .tgl input{width:auto;}
+  .med-edit-del{border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:999px;}
+  .med-edit-del:hover{background:#fff;color:var(--ink);}
+  @media (max-width:480px){ .med-edit{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
@@ -1258,6 +1271,21 @@
   </div>
 </div>
 
+<!-- MEDICATIONS MODAL -->
+<div class="push-modal-overlay" id="medsEditOverlay">
+  <div class="push-modal-card meds-edit-card">
+    <div class="push-modal-title">Medications</div>
+    <div class="push-modal-error" style="color:var(--muted);margin-top:0;">What shows up daily in Meds &amp; Morning Vitals. A doctor's temporary protocol still overrides these while it's active.</div>
+    <div id="medsEditList"></div>
+    <button class="add-btn" id="medsEditAddBtn" type="button">+ add medication</button>
+    <div class="push-modal-error" id="medsEditError"></div>
+    <div class="push-modal-actions">
+      <button class="push-modal-cancel" id="medsEditCancelBtn">Cancel</button>
+      <button class="push-modal-submit" id="medsEditSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- PLANS MODAL -->
 <div class="push-modal-overlay" id="plansModalOverlay">
   <div class="push-modal-card">
@@ -1331,6 +1359,7 @@
     <input type="file" id="importFile" accept="application/json" style="display:none;">
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="plansBtn">★ Plans</button>
+    <button class="drawer-item role-ashley-only" id="medsEditBtn">💊 Medications</button>
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="hardRefreshBtn">↻ Hard refresh</button>
     <div class="drawer-divider"></div>
@@ -5015,7 +5044,7 @@ function initCardCollapsers(){
    it never calculates doses. Storage (planner_data):
      meds-YYYY-MM-DD  -> {doses:{<doseId>:{status:'taken'|'skipped', at:ISO}}, vitals:{sys,dia,pulse,glucose,at}, feel}
    Regular schedule + protocols are defined below (MEDS_REGULAR / MEDS_PROTOCOLS). */
-const MEDS_REGULAR = [
+const MEDS_REGULAR_DEFAULT = [
   {id:'hc-am',  med:'Hydrocortisone', qty:'2 tabs', slot:'AM'},
   {id:'hc-pm',  med:'Hydrocortisone', qty:'1 tab',  slot:'PM'},
   // every 48 hrs, anchored to a known dose date (confirm 11/29 with Dr. Bourne)
@@ -5036,7 +5065,16 @@ const MEDS_PROTOCOLS = [
     source:'Sun, November 22, 2026 at 8:34 PM | Secure Message: Catrina Bourne, MD\n\nDouble her meds for the next 72 hours:\n2 tabs of hydrocotrisone twice daily and 1/2 tablet dexamethasone daily for next 3 days.\nThen:\nDay 4:\nHydrocortisone - 2 in am and 1 PM\nDexamethasone - none\n\nDay 5 :\nHydrocortisone - 2 AM and 1 PM\nDexamethasone - 1/2 tab\n\nDay 6 and beyond:\nBack to regular dosing'
   }
 ];
-const MEDS_SLOT_LATE = {AM:11, PM:22}; // hour after which an unchecked dose turns amber (today only)
+const MEDS_SLOT_LATE = {AM:11, MID:15, PM:22, BED:25}; // hour after which an unchecked dose turns amber (today only)
+const MEDS_SLOTS = [['AM','Morning'],['MID','Midday'],['PM','Evening'],['BED','Bedtime']];
+// Editable regular schedule (Menu → Medications), stored in planner_data key 'meds-config' as {regular:[...]}.
+let MEDS_REGULAR = MEDS_REGULAR_DEFAULT.slice();
+let medsConfigLoaded = false;
+async function loadMedsConfig(){
+  const cfg = await sget('meds-config');
+  if(cfg && Array.isArray(cfg.regular)) MEDS_REGULAR = cfg.regular;
+  medsConfigLoaded = true;
+}
 
 function medsDayDiff(isoA, isoB){
   return Math.round((new Date(isoB+'T12:00:00') - new Date(isoA+'T12:00:00'))/86400000);
@@ -5055,11 +5093,12 @@ function medsScheduleFor(iso){
   MEDS_REGULAR.forEach(r=>{
     let qty = null;
     if(r.weekday!==undefined){ if(dow===r.weekday) qty = r.qty; }
-    else if(ap && (r.id==='hc-am'||r.id==='hc-pm'||r.id==='dex')){ qty = ap.p.days[ap.dayIdx][r.id] || null; }
-    else if(r.everyDays){ const d = medsDayDiff(r.anchor, iso); if(d>=0 && d % r.everyDays===0) qty = r.qty; }
+    else if(ap && (ap.p.controls||['hc-am','hc-pm','dex']).includes(r.id)){ qty = ap.p.days[ap.dayIdx][r.id] || null; }
+    else if(r.everyDays){ const d = medsDayDiff(r.anchor, iso); if(((d % r.everyDays)+r.everyDays) % r.everyDays===0) qty = r.qty; }
     else qty = r.qty;
     if(!qty) return;
-    let note = '';
+    if(r.active===false) return;
+    let note = r.note || '';
     if(ap && ap.p.notes && ap.p.notes[iso] && ap.p.notes[iso][r.id]) note = ap.p.notes[iso][r.id];
     if(r.id==='dex' && !ap && r.anchor===iso) note = 'First regular dose after protocol — confirm date with Dr. Bourne';
     out.push({id:r.id, med:r.med, qty, slot:r.slot, note});
@@ -5077,6 +5116,7 @@ async function renderMedsCard(){
   card.style.display='block';
   const iso = isoDate(selectedDate);
   medsIso = iso;
+  if(!medsConfigLoaded) await loadMedsConfig();
   const rec = (await sget('meds-'+iso)) || {};
   if(medsIso!==iso) return; // user navigated away mid-load
   medsRec = Object.assign({doses:{}, vitals:{}, feel:''}, rec);
@@ -5101,10 +5141,10 @@ function drawMedsCard(iso){
   body.innerHTML = '';
 
   const grid = document.createElement('div'); grid.className='meds-grid';
-  ['AM','PM'].forEach(slot=>{
+  MEDS_SLOTS.filter(([k])=>k==='AM'||k==='PM'||doses.some(d=>d.slot===k)).forEach(([slot,label])=>{
     const col = document.createElement('div');
     const bar = document.createElement('div'); bar.className='section-bar';
-    bar.textContent = slot==='AM' ? 'Morning' : 'Evening';
+    bar.textContent = label;
     col.appendChild(bar);
     const list = doses.filter(d=>d.slot===slot);
     if(!list.length){ const n=document.createElement('div'); n.className='med-none'; n.textContent='Nothing scheduled'; col.appendChild(n); }
@@ -5237,6 +5277,78 @@ document.getElementById('plansBtn').onclick=()=>{ closeDrawer(); openPlansModal(
 document.getElementById('plansCloseBtn').onclick=closePlansModal;
 document.getElementById('plansAddBtn').onclick=addPlan;
 document.getElementById('plansModalOverlay').addEventListener('click',e=>{ if(e.target.id==='plansModalOverlay') closePlansModal(); });
+
+/* ================= MEDICATIONS EDITOR (Menu → 💊 Medications) ================= */
+let medsDraft = [];
+const MEDS_WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function medFreqOf(r){ return r.weekday!==undefined ? 'weekly' : (r.everyDays ? 'every' : 'daily'); }
+function drawMedsEditor(){
+  const list = document.getElementById('medsEditList'); list.innerHTML='';
+  if(!medsDraft.length){ const e=document.createElement('div'); e.className='plans-empty'; e.textContent='No medications yet.'; list.appendChild(e); }
+  medsDraft.forEach((r,idx)=>{
+    const box=document.createElement('div'); box.className='med-edit'+(r.active===false?' inactive':'');
+    const field=(label,el,cls)=>{ const l=document.createElement('label'); if(cls) l.className=cls; l.appendChild(document.createTextNode(label)); l.appendChild(el); box.appendChild(l); return el; };
+    const inp=(v,ph,on)=>{ const i=document.createElement('input'); i.type='text'; i.value=v||''; i.placeholder=ph; i.oninput=()=>on(i.value); return i; };
+    const sel=(opts,v,on)=>{ const s=document.createElement('select'); opts.forEach(([val,txt])=>{ const o=document.createElement('option'); o.value=val; o.textContent=txt; if(String(val)===String(v)) o.selected=true; s.appendChild(o); }); s.onchange=()=>on(s.value); return s; };
+
+    field('Medication', inp(r.med,'e.g. Hydrocortisone',v=>r.med=v));
+    field('Amount', inp(r.qty,'e.g. 2 tabs',v=>r.qty=v));
+    field('Time', sel(MEDS_SLOTS,r.slot||'AM',v=>r.slot=v));
+    field('How often', sel([['daily','Every day'],['every','Every few days'],['weekly','Once a week']], medFreqOf(r), v=>{
+      delete r.weekday; delete r.everyDays; delete r.anchor;
+      if(v==='weekly') r.weekday=1;
+      if(v==='every'){ r.everyDays=2; r.anchor=isoDate(stripTime(new Date())); }
+      drawMedsEditor();
+    }));
+    const f = medFreqOf(r);
+    if(f==='weekly') field('Day', sel(MEDS_WEEKDAYS.map((d,i)=>[i,d]), r.weekday, v=>r.weekday=Number(v)), 'full');
+    if(f==='every'){
+      const n=document.createElement('input'); n.type='number'; n.min='2'; n.max='30'; n.inputMode='numeric'; n.value=r.everyDays||2; n.oninput=()=>{ r.everyDays=Math.max(2,parseInt(n.value,10)||2); };
+      field('Every __ days', n);
+      const d=document.createElement('input'); d.type='date'; d.value=r.anchor||''; d.oninput=()=>{ r.anchor=d.value; };
+      field('A day you take it', d);
+    }
+    field('Note (optional)', inp(r.note,'e.g. with food',v=>r.note=v), 'full');
+
+    const foot=document.createElement('div'); foot.className='med-edit-foot';
+    const tl=document.createElement('label'); tl.className='tgl';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked = r.active!==false;
+    cb.onchange=()=>{ if(cb.checked) delete r.active; else r.active=false; box.classList.toggle('inactive',!cb.checked); };
+    tl.append(cb, document.createTextNode('Show daily'));
+    const del=document.createElement('button'); del.type='button'; del.className='med-edit-del'; del.textContent='Delete';
+    del.onclick=()=>{ if(del.dataset.c!=='1'){ del.dataset.c='1'; del.textContent='Tap again to delete'; setTimeout(()=>{ if(del.isConnected){ del.dataset.c=''; del.textContent='Delete'; } },3000); return; } medsDraft.splice(idx,1); drawMedsEditor(); };
+    foot.append(tl, del); box.appendChild(foot);
+    list.appendChild(box);
+  });
+}
+async function openMedsEditor(){
+  document.getElementById('medsEditError').textContent='';
+  document.getElementById('medsEditOverlay').classList.add('show');
+  if(!medsConfigLoaded) await loadMedsConfig();
+  medsDraft = JSON.parse(JSON.stringify(MEDS_REGULAR));
+  drawMedsEditor();
+}
+function closeMedsEditor(){ document.getElementById('medsEditOverlay').classList.remove('show'); }
+async function saveMedsEditor(){
+  const err=document.getElementById('medsEditError');
+  for(const r of medsDraft){
+    r.med=(r.med||'').trim(); r.qty=(r.qty||'').trim(); r.note=(r.note||'').trim(); if(!r.note) delete r.note;
+    if(!r.med || !r.qty){ err.textContent='Each medication needs a name and an amount.'; return; }
+    if(r.everyDays && !r.anchor){ err.textContent=r.med+': pick a day you take it, so the app knows which days are on.'; return; }
+    if(!r.id) r.id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  }
+  const btn=document.getElementById('medsEditSaveBtn'); btn.disabled=true; btn.textContent='Saving…';
+  const ok = await sset('meds-config', {regular: medsDraft});
+  btn.disabled=false; btn.textContent='Save';
+  if(ok===false){ err.textContent="Couldn't save. Try again."; return; }
+  MEDS_REGULAR = JSON.parse(JSON.stringify(medsDraft));
+  closeMedsEditor();
+  renderMedsCard();
+}
+document.getElementById('medsEditBtn').onclick=()=>{ closeDrawer(); openMedsEditor(); };
+document.getElementById('medsEditCancelBtn').onclick=closeMedsEditor;
+document.getElementById('medsEditSaveBtn').onclick=saveMedsEditor;
+document.getElementById('medsEditAddBtn').onclick=()=>{ medsDraft.push({med:'',qty:'',slot:'AM'}); drawMedsEditor(); };
 </script>
 </body>
 </html>
