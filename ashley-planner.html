@@ -1173,6 +1173,31 @@
     #appRoot .navbar-center>div{font-size:19px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     #appRoot .jump-btn{font-size:11px;}
   }
+  /* ---- Week tables (Task Planner, Meal Planner): stack by day on phones ---- */
+  .meal-table .cell-label{display:none;}
+  @media (max-width:640px){
+    .meal-grid-wrap{overflow:visible;}
+    #appRoot .meal-table{min-width:0;display:block;table-layout:auto;border:none;border-radius:0;font-size:15px;}
+    .meal-table thead{display:none;}
+    .meal-table tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:0;}
+    .meal-table tr{display:contents;}
+    #appRoot .meal-table td.rowlabel{display:none !important;}
+    #appRoot .meal-table td{order:var(--o);display:block;border:1px solid var(--border);border-top:none;padding:8px 12px;background:#fff;}
+    #appRoot .meal-table td[data-day]{border-top:none;border-radius:16px 16px 0 0;margin-top:12px;padding-top:0;overflow:hidden;}
+    .meal-table td[data-day]::before{content:attr(data-day);display:block;margin:0 -12px 8px;padding:9px 14px;border-radius:16px 16px 0 0;background:var(--plum,#322846);color:#fff;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;}
+    .meal-table tr:last-child td{border-radius:0 0 16px 16px;}
+    #weekTasksBody td.week-task-cell[data-day]{border-radius:16px 16px 0 0;}
+    #appRoot #weekTasksBody td.week-task-total{text-align:left !important;font-size:13px !important;color:var(--muted) !important;font-weight:600 !important;border-radius:0 0 16px 16px;}
+    #weekTasksBody td.week-task-total::before{content:"Est. time  ";font-weight:500;}
+    .meal-table .cell-label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;}
+    #appRoot .meal-table textarea{font-size:15px;min-height:30px;height:auto;line-height:1.4;padding:2px 0;resize:none;overflow:hidden;}
+    #appRoot .meal-table .week-task-item{font-size:15px;line-height:1.35;gap:10px;padding:5px 0;}
+    #appRoot .meal-table .week-task-item .chk{width:18px;height:18px;margin-top:1px;}
+    #appRoot .meal-table .empty-hint{font-size:13px !important;}
+    /* Set the Shape: match Top Moves text size */
+    .week-day-col .dname,#view-week .week-day-col .dname{font-size:13.5px;font-weight:600;}
+    .week-day-col .type-pill,#view-week .week-day-col .type-pill{font-size:12.5px;padding:5px 4px;min-height:32px;}
+  }
 </style>
 </head>
 <body>
@@ -2753,6 +2778,7 @@ function mondayOfWeek(d){
   return stripTime(m);
 }
 function fmtLong(d){ return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}); }
+const PHONE_DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 function isPhoneWidth(){ try{ return window.matchMedia('(max-width:640px)').matches; }catch(_){ return false; } }
 function fmtShort(d){ return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
 /* "Today" / "Tomorrow" for exactly those two cases, the actual day name otherwise —
@@ -4490,8 +4516,9 @@ function renderWeekTasksTable(){
   const taskLabelTd = document.createElement('td'); taskLabelTd.className='rowlabel'; taskLabelTd.textContent='Tasks';
   taskRow.appendChild(taskLabelTd);
 
-  WEEK_DAY_KEYS.forEach(dayKey=>{
+  WEEK_DAY_KEYS.forEach((dayKey,di)=>{
     const td=document.createElement('td'); td.className='week-task-cell';
+    td.style.setProperty('--o', di*10); td.dataset.day = PHONE_DAY_NAMES[di];
     const tasks = byDay[dayKey] || [];
     if(tasks.length===0){
       const hint=document.createElement('div'); hint.className='empty-hint'; hint.style.fontSize='10.5px';
@@ -4543,9 +4570,10 @@ function renderWeekTasksTable(){
   const totalsRow = document.createElement('tr');
   const totalsLabelTd = document.createElement('td'); totalsLabelTd.className='rowlabel'; totalsLabelTd.textContent='Est. Time';
   totalsRow.appendChild(totalsLabelTd);
-  WEEK_DAY_KEYS.forEach(dayKey=>{
-    const td=document.createElement('td'); td.className='week-task-cell';
+  WEEK_DAY_KEYS.forEach((dayKey,di)=>{
+    const td=document.createElement('td'); td.className='week-task-cell week-task-total';
     td.style.cssText='text-align:center;vertical-align:middle;font-weight:700;font-size:12px;color:var(--ink);';
+    td.style.setProperty('--o', di*10+1);
     const tasks = byDay[dayKey] || [];
     const total = tasks.reduce((sum,t)=> sum + (parseFloat(t.estimatedTime)||0), 0);
     td.textContent = total>0 ? (Math.round(total*100)/100)+'h' : '—';
@@ -4655,24 +4683,30 @@ function renderPeekWeekList(){
 function renderMeals(){
   const body=document.getElementById('mealBody'); body.innerHTML='';
   const rowLabels={breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snacks:'Snacks'};
-  MEAL_ROWS.forEach(rowKey=>{
+  MEAL_ROWS.forEach((rowKey,ri)=>{
     const tr=document.createElement('tr');
     const tdLabel=document.createElement('td'); tdLabel.className='rowlabel'; tdLabel.textContent=rowLabels[rowKey];
     tr.appendChild(tdLabel);
-    WEEK_DAY_KEYS.forEach(dayKey=>{
+    WEEK_DAY_KEYS.forEach((dayKey,di)=>{
       const td=document.createElement('td');
+      td.style.setProperty('--o', di*10+ri);
+      if(ri===0) td.dataset.day = PHONE_DAY_NAMES[di];
+      const lbl=document.createElement('span'); lbl.className='cell-label'; lbl.textContent=rowLabels[rowKey]; td.appendChild(lbl);
       const ta=document.createElement('textarea');
       ta.value = mealsData.meals[dayKey][rowKey] || '';
       ta.placeholder='…';
-      ta.oninput=()=>{ mealsData.meals[dayKey][rowKey]=ta.value; saveMealsDebounced(); };
+      ta.rows=1;
+      ta.oninput=()=>{ mealsData.meals[dayKey][rowKey]=ta.value; saveMealsDebounced(); autoGrowMealTa(ta); };
       td.appendChild(ta);
       tr.appendChild(td);
     });
     body.appendChild(tr);
   });
 
+  if(isPhoneWidth()) requestAnimationFrame(()=>body.querySelectorAll('textarea').forEach(autoGrowMealTa));
   renderShoppingList();
 }
+function autoGrowMealTa(ta){ if(!isPhoneWidth()){ ta.style.height=''; return; } ta.style.height='auto'; ta.style.height=(ta.scrollHeight+2)+'px'; }
 
 /* ---- Shopping list, grouped + collapsible by department ----
    Items are {text, done, cat}. Legacy "Produce" items are split into
