@@ -1117,6 +1117,16 @@
   .meds-source{margin-top:12px;font-size:13px;}
   .meds-source summary{cursor:pointer;color:var(--accent-ink);font-weight:600;}
   .meds-source pre{white-space:pre-wrap;font-family:inherit;background:#FAF9FC;border-radius:12px;padding:12px;margin-top:8px;}
+  /* ---- Plans ---- */
+  .plans-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+  .plan-row{display:flex;align-items:center;gap:10px;background:#F5F2FA;border-radius:16px;padding:4px 6px 4px 4px;}
+  .plan-link{flex:1;min-width:0;display:block;padding:12px 14px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .plan-link:hover{background:#fff;}
+  .plan-link::after{content:" ↗";color:var(--muted);font-weight:400;}
+  .plan-remove{border:none;background:transparent;color:var(--muted);font-size:16px;width:36px;height:36px;border-radius:999px;cursor:pointer;flex-shrink:0;}
+  .plan-remove:hover{background:#fff;color:var(--ink);}
+  .plans-empty{color:var(--muted);font-size:13.5px;padding:6px 2px;}
+  .plans-add{display:flex;flex-direction:column;gap:8px;}
 </style>
 </head>
 <body>
@@ -1232,6 +1242,23 @@
   </div>
 </div>
 
+<!-- PLANS MODAL -->
+<div class="push-modal-overlay" id="plansModalOverlay">
+  <div class="push-modal-card">
+    <div class="push-modal-title">Plans</div>
+    <div class="plans-list" id="plansList"></div>
+    <div class="plans-add">
+      <input type="text" id="plansTitleInput" class="push-field-input" placeholder="Name (e.g. Spring break)" autocomplete="off">
+      <input type="url" id="plansUrlInput" class="push-field-input" placeholder="Link (https://…)" autocomplete="off">
+      <div class="push-modal-error" id="plansError"></div>
+    </div>
+    <div class="push-modal-actions">
+      <button class="push-modal-cancel" id="plansCloseBtn">Close</button>
+      <button class="push-modal-submit" id="plansAddBtn">+ Add plan</button>
+    </div>
+  </div>
+</div>
+
 <!-- SEARCH MODAL -->
 <div class="push-modal-overlay" id="searchModalOverlay">
   <div class="push-modal-card search-modal-card">
@@ -1286,6 +1313,8 @@
     <button class="drawer-item" id="exportBtn">↓ Export backup</button>
     <label class="drawer-item" for="importFile">↑ Import backup</label>
     <input type="file" id="importFile" accept="application/json" style="display:none;">
+    <div class="drawer-divider"></div>
+    <button class="drawer-item" id="plansBtn">★ Plans</button>
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="hardRefreshBtn">↻ Hard refresh</button>
     <div class="drawer-divider"></div>
@@ -5089,6 +5118,60 @@ function drawMedsCard(iso){
     body.appendChild(det);
   }
 }
+
+/* ================= PLANS =================
+   Drawer → ★ Plans: a per-user list of links to plan pages (holiday artifacts etc.).
+   Stored in planner_data key 'plans-links' as [{title,url}]. */
+const PLANS_DEFAULT = [
+  {title:'Christmas 2026', url:'https://claude.ai/artifact/XxsvDBnFsUaCfeY3T434yZ'},
+  {title:'Thanksgiving 2026', url:'https://claude.ai/artifact/312m6zFnALGgVkTfDF4H4F'}
+];
+let plansLinks = null;
+async function loadPlans(){
+  const rec = await sget('plans-links');
+  if(Array.isArray(rec)) plansLinks = rec;
+  else { plansLinks = currentRole==='david' ? [] : PLANS_DEFAULT.slice(); await sset('plans-links', plansLinks); }
+}
+function drawPlans(){
+  const list = document.getElementById('plansList');
+  list.innerHTML = '';
+  if(!plansLinks || !plansLinks.length){
+    const e=document.createElement('div'); e.className='plans-empty'; e.textContent='No plans linked yet. Add one below.'; list.appendChild(e); return;
+  }
+  plansLinks.forEach((p,idx)=>{
+    const row=document.createElement('div'); row.className='plan-row';
+    const a=document.createElement('a'); a.className='plan-link'; a.href=p.url; a.target='_blank'; a.rel='noopener'; a.textContent=p.title;
+    const x=document.createElement('button'); x.className='plan-remove'; x.type='button'; x.textContent='✕'; x.setAttribute('aria-label','Remove '+p.title);
+    x.onclick=async()=>{
+      if(x.dataset.confirm!=='1'){ x.dataset.confirm='1'; x.textContent='Remove?'; x.style.width='auto'; x.style.padding='0 10px'; setTimeout(()=>{ if(x.isConnected){ x.dataset.confirm=''; x.textContent='✕'; x.style.width=''; x.style.padding=''; } },3000); return; }
+      plansLinks.splice(idx,1); await sset('plans-links', plansLinks); drawPlans();
+    };
+    row.append(a,x); list.appendChild(row);
+  });
+}
+async function openPlansModal(){
+  document.getElementById('plansError').textContent='';
+  document.getElementById('plansModalOverlay').classList.add('show');
+  if(!plansLinks){ document.getElementById('plansList').innerHTML='<div class="plans-empty">Loading…</div>'; await loadPlans(); }
+  drawPlans();
+}
+function closePlansModal(){ document.getElementById('plansModalOverlay').classList.remove('show'); }
+async function addPlan(){
+  const t=document.getElementById('plansTitleInput'), u=document.getElementById('plansUrlInput'), err=document.getElementById('plansError');
+  const title=t.value.trim(); let url=u.value.trim();
+  if(!title || !url){ err.textContent='Add a name and a link.'; return; }
+  if(!/^https?:\/\//i.test(url)) url='https://'+url;
+  try{ new URL(url); }catch(_){ err.textContent='That link doesn\'t look right.'; return; }
+  if(!plansLinks) await loadPlans();
+  plansLinks.unshift({title,url});
+  const ok = await sset('plans-links', plansLinks);
+  err.textContent = ok===false ? 'Couldn\'t save. Try again.' : '';
+  t.value=''; u.value=''; drawPlans();
+}
+document.getElementById('plansBtn').onclick=()=>{ closeDrawer(); openPlansModal(); };
+document.getElementById('plansCloseBtn').onclick=closePlansModal;
+document.getElementById('plansAddBtn').onclick=addPlan;
+document.getElementById('plansModalOverlay').addEventListener('click',e=>{ if(e.target.id==='plansModalOverlay') closePlansModal(); });
 </script>
 </body>
 </html>
