@@ -1200,8 +1200,7 @@
   }
   /* ---- Rest status ---- */
   .rest-pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
-  .rest-pill{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
-  .rest-pill.big{font-size:13.5px;padding:8px 14px;}
+  .rest-pill{display:inline-flex;align-items:center;border-radius:999px;padding:7px 14px;font-size:12.5px;line-height:1.2;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;}
   .rest-pill.green{background:#E3F2E8;color:#2F6B47}.rest-pill.amber{background:#FBF0D9;color:#8A5A00}.rest-pill.red{background:#FBE3E6;color:#B3263A}
   .rest-target{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-bottom:12px;flex-wrap:wrap;}
   .rest-mode-btn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;}
@@ -1218,7 +1217,8 @@
   .rest-red-txt{color:#DD3A4F;}
   .rest-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px;}
   .rest-day{text-align:center;border:1px solid var(--border);border-radius:12px;padding:6px 2px;font-size:11px;color:var(--muted);}
-  .rest-day b{display:block;font-size:13px;color:var(--ink);font-weight:600;}
+  .rest-day b{display:block;font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rest-day.ooo-load{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.ooo-load b{color:#B3263A;font-size:11.5px;}
   .rest-day.off{background:#E3F2E8;border-color:#E3F2E8;}.rest-day.off b{color:#2F6B47;}
   .rest-day.amber{background:#FBF0D9;border-color:#FBF0D9;}.rest-day.red{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.red b{color:#B3263A;}
   /* ---- Health this week ---- */
@@ -5640,7 +5640,7 @@ async function renderRestStatus(){
   }
   if(!evs) notes.push('Calendar couldn\'t be read, so meetings and late work aren\'t counted. Tap ↻ Sync on the Day view, then reopen.');
   if(notes.length) html += `<ul class="rest-notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`;
-  html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off?'off':''} ${d.load>8?'red':(d.load>6?'amber':'')}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.off?'off':fmtH(d.load)}</b></div>`).join('')}</div>`;
+  html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off && !(d.ooo && d.taskH>0) ?'off':''} ${d.ooo && d.taskH>0 ? 'ooo-load' : (d.load>8?'red':(d.load>6?'amber':''))}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.ooo ? (d.taskH>0 ? 'OOO '+fmtH(d.taskH) : 'OOO') : (d.off?'off':fmtH(d.load))}</b></div>`).join('')}</div>`;
   body.innerHTML = html; body.dataset.loaded='1'; body.dataset.week=monIso;
   document.getElementById('restModeBtn').onclick=()=>{
     const order=['auto','recovery','normal']; weekData.restMode = order[(order.indexOf(mode)+1)%3];
