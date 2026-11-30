@@ -1218,7 +1218,7 @@
   .rest-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px;}
   .rest-day{text-align:center;border:1px solid var(--border);border-radius:12px;padding:6px 2px;font-size:11px;color:var(--muted);}
   .rest-day b{display:block;font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .rest-day.ooo-load{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.ooo-load b{color:#B3263A;font-size:11.5px;}
+  .rest-day.ooo-load{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.ooo-load b{color:#B3263A;}
   .rest-day.off{background:#E3F2E8;border-color:#E3F2E8;}.rest-day.off b{color:#2F6B47;}
   .rest-day.amber{background:#FBF0D9;border-color:#FBF0D9;}.rest-day.red{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.red b{color:#B3263A;}
   /* ---- Health this week ---- */
@@ -5550,7 +5550,15 @@ async function restWeekEvents(monIso){
     restCalCache[monIso] = evs; return evs;
   }catch(e){ console.error('rest calendar', e); return null; }
 }
-const REST_EXCLUDED_PROJECTS = ['Personal','Home'];
+// Household tasks (cleaning, cooking, shopping, errands) never count toward load.
+// "Home" tasks are always household; other non-client, non-church tasks count
+// unless their title reads as a household chore. Book/writing work tagged Personal counts.
+const REST_HOUSEHOLD_RE = /\b(clean\w*|closets?|declutter\w*|organiz\w*|laundry|dishes|vacuum\w*|mop\w*|tidy|cook\w*|meal ?prep|bak(e|ing)|dinner|lunch|breakfast|grocer\w*|shop|shopping|buy|purchase|pick ?up|errands?|returns?|costco|walmart|target|aldi|sam'?s club|verizon)\b/i;
+function restIsHousehold(t, proj){
+  if(proj==='Home') return true;
+  if(/^Client\s*>/i.test(proj) || proj==='Church') return false;
+  return REST_HOUSEHOLD_RE.test(t.subject||'');
+}
 const REST_TARGET = {normal:30, recovery:20};
 const restProjCache = {};
 async function restProjectMap(monIso){
@@ -5567,7 +5575,7 @@ function restCompute(monIso, byDay, events, projMap){
   const mon = new Date(monIso+'T00:00:00');
   const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i);
     const all = (byDay&&byDay[k])||[];
-    const isPersonal = t => projMap && REST_EXCLUDED_PROJECTS.includes(projMap[t.id] || t.projectClient || '');
+    const isPersonal = t => restIsHousehold(t, (projMap && projMap[t.id]) || t.projectClient || '');
     const tasks = all.filter(t=>!isPersonal(t));
     const personalH = all.filter(isPersonal).reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0);
     return {k, date:d, personalH, taskH: tasks.reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
@@ -5606,8 +5614,10 @@ function restColors(r, target){
     off: r.off>=1 ? 'green' : 'red',
     late: r.lateN===0 ? 'green' : (r.lateN===1 ? 'amber' : 'red')
   };
-  const rank={green:0,amber:1,red:2};
-  c.overall = ['load','heavy','off','late'].map(k=>c[k]).sort((a,b)=>rank[b]-rank[a])[0];
+  // Overall: red only when 2+ signals are red; one red (or any amber) = amber.
+  const sig = ['load','heavy','off','late'].map(k=>c[k]);
+  const reds = sig.filter(x=>x==='red').length;
+  c.overall = reds>=2 ? 'red' : ((reds===1 || sig.includes('amber')) ? 'amber' : 'green');
   return c;
 }
 const fmtH = h => (Math.round(h*10)/10)+'h';
@@ -5650,8 +5660,8 @@ async function renderRestStatus(){
     </div>`;
   const notes = [];
   if(cur.load>target) notes.push(`Over target by <b>${fmtH(cur.load-target)}</b>. Move flexible work first (book, admin); protect client deadlines.`);
-  if(cur.personalH>0) notes.push(`Not counted: ${fmtH(cur.personalH)} of Personal/Home tasks.`);
-  if(!proj) notes.push('Couldn\'t read Project/Client tags, so personal tasks may be counted. Tap Sync and reopen.');
+  if(cur.personalH>0) notes.push(`Not counted: ${fmtH(cur.personalH)} of household tasks (cleaning, cooking, shopping, errands).`);
+  if(!proj) notes.push('Couldn\'t read Project/Client tags; household tasks were picked out by title only.');
   if(cur.oooLoad>0) notes.push(`${fmtH(cur.oooLoad)} of tasks fall on out-of-office days. That's load to move, not capacity.`);
   if(cur.off===0) notes.push('No full day off yet. Protect one before adding anything.');
   if(cur.pace!==null){
@@ -5660,7 +5670,7 @@ async function renderRestStatus(){
   }
   if(!evs) notes.push('Calendar couldn\'t be read, so meetings and late work aren\'t counted. Tap ↻ Sync on the Day view, then reopen.');
   if(notes.length) html += `<ul class="rest-notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`;
-  html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off && !(d.ooo && d.taskH>0) ?'off':''} ${d.ooo && d.taskH>0 ? 'ooo-load' : (d.load>8?'red':(d.load>6?'amber':''))}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.ooo ? (d.taskH>0 ? 'OOO '+fmtH(d.taskH) : 'OOO') : (d.off?'off':fmtH(d.load))}</b></div>`).join('')}</div>`;
+  html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off && !(d.ooo && d.taskH>0) ?'off':''} ${d.ooo && d.taskH>0 ? 'ooo-load' : (d.load>8?'red':(d.load>6?'amber':''))}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.ooo ? 'OOO' : (d.off?'off':fmtH(d.load))}</b></div>`).join('')}</div>`;
   body.innerHTML = html; body.dataset.loaded='1'; body.dataset.week=monIso;
   document.getElementById('restModeBtn').onclick=()=>{
     const order=['auto','recovery','normal']; weekData.restMode = order[(order.indexOf(mode)+1)%3];
