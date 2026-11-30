@@ -1198,6 +1198,88 @@
     .week-day-col .dname,#view-week .week-day-col .dname{font-size:13.5px;font-weight:600;}
     .week-day-col .type-pill,#view-week .week-day-col .type-pill{font-size:12.5px;padding:5px 4px;min-height:32px;}
   }
+  /* ---- Rest status ---- */
+  .rest-pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+  .rest-pill{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+  .rest-pill.big{font-size:13.5px;padding:8px 14px;}
+  .rest-pill.green{background:#E3F2E8;color:#2F6B47}.rest-pill.amber{background:#FBF0D9;color:#8A5A00}.rest-pill.red{background:#FBE3E6;color:#B3263A}
+  .rest-target{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-bottom:12px;flex-wrap:wrap;}
+  .rest-mode-btn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;}
+  .rest-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+  @media (max-width:640px){.rest-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .rest-tile{background:#F5F2FA;border-radius:16px;padding:12px;}
+  .rest-tile-top{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;}
+  .rest-dot{width:9px;height:9px;border-radius:999px;flex-shrink:0;}
+  .rest-dot.green{background:#5EA07A}.rest-dot.amber{background:#E0A526}.rest-dot.red{background:#DD3A4F}
+  .rest-tile-val{font-size:22px;font-weight:700;color:var(--ink);margin:4px 0 2px;}
+  .rest-tile-rule{font-size:11px;color:var(--muted);line-height:1.35;}
+  .rest-notes{margin:12px 0 0;padding-left:18px;font-size:13.5px;line-height:1.5;}
+  .rest-notes li{margin-bottom:4px;}
+  .rest-red-txt{color:#DD3A4F;}
+  .rest-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px;}
+  .rest-day{text-align:center;border:1px solid var(--border);border-radius:12px;padding:6px 2px;font-size:11px;color:var(--muted);}
+  .rest-day b{display:block;font-size:13px;color:var(--ink);font-weight:600;}
+  .rest-day.off{background:#E3F2E8;border-color:#E3F2E8;}.rest-day.off b{color:#2F6B47;}
+  .rest-day.amber{background:#FBF0D9;border-color:#FBF0D9;}.rest-day.red{background:#FBE3E6;border-color:#FBE3E6;}.rest-day.red b{color:#B3263A;}
+  /* ---- Health this week ---- */
+  .hw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+  @media (max-width:640px){.hw-tiles{grid-template-columns:minmax(0,1fr);}}
+  .hw-tile{background:#F5F2FA;border-radius:16px;padding:12px;}
+  .hw-k{font-size:12px;color:var(--muted);font-weight:600;}
+  .hw-v{font-size:22px;font-weight:700;color:var(--ink);margin:2px 0;}
+  .hw-v small{font-size:12px;font-weight:500;color:var(--muted);}
+  .hw-s{font-size:12px;color:var(--muted);}
+  .hs-spark{display:block;width:100%;height:34px;margin-top:6px;}
+  .hs-none{font-size:12px;color:var(--muted);margin-top:6px;}
+  .hw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px;}
+  .hw-day{text-align:center;border-radius:12px;padding:6px 2px;font-size:11px;color:var(--muted);border:1px solid var(--border);}
+  .hw-day b{display:block;font-size:13px;color:var(--ink);font-weight:600;}
+  .hw-day.all{background:#E3F2E8;border-color:#E3F2E8;}.hw-day.all b{color:#2F6B47;}
+  .hw-day.part{background:#FBF0D9;border-color:#FBF0D9;}
+  .hw-day.miss{background:#FBE3E6;border-color:#FBE3E6;}.hw-day.miss b{color:#B3263A;}
+  /* ---- Doctor view ---- */
+  .doctor-inner{max-width:900px;}
+  .dv-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;}
+  .dv-controls label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;}
+  .dv-controls input{border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;font-family:inherit;font-size:16px;background:#fff;}
+  .dv-actions{display:flex;gap:8px;margin-left:auto;}
+  .dv-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+  @media (max-width:640px){.dv-summary{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .dv-summary>div{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;}
+  .dv-summary span{display:block;font-size:12px;color:var(--muted);font-weight:600;}
+  .dv-summary b{display:block;font-size:20px;color:var(--ink);margin:2px 0;}
+  .dv-summary small{font-size:11.5px;color:var(--muted);line-height:1.4;display:block;}
+  .dv-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:#fff;}
+  .dv-table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px;}
+  .dv-table th{background:var(--plum,#322846);color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;text-align:left;padding:10px;}
+  .dv-table td{border-top:1px solid var(--border);padding:10px;vertical-align:top;}
+  .dv-table td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .dv-date{white-space:nowrap;font-weight:600;}
+  .dv-proto{font-size:11px;font-weight:600;color:#9A6400;margin-top:2px;}
+  .dv-dose{white-space:nowrap;}.dv-dose span{color:var(--muted);}.dv-dose em{font-style:normal;font-size:11.5px;font-weight:600;color:#2F6B47;}
+  .dv-dose.missed em{color:#B3263A;}.dv-dose.skipped em{color:#8A5A00;}.dv-dose.pending em{color:var(--muted);}
+  .dv-note{min-width:160px;color:var(--ink);}
+  .dv-foot{font-size:12px;color:var(--muted);margin-top:10px;}
+  @media (max-width:640px){
+    .dv-table-wrap{overflow:visible;}
+    .dv-table{min-width:0;font-size:14px;}
+    .dv-table thead{display:none;}
+    .dv-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;padding:12px 14px;border-top:1px solid var(--border);}
+    .dv-table tr:first-child{border-top:none;}
+    .dv-table td{border:none;padding:0;}
+    .dv-table td.dv-date,.dv-table td:nth-child(2),.dv-table td.dv-note{grid-column:1/-1;}
+    .dv-table td.dv-note:empty{display:none;}
+    .dv-table td.num{text-align:left;}
+    .dv-table td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+    .dv-dose{white-space:normal;}
+  }
+  @media print{
+    body.printing-doctor > *:not(#doctorOverlay){display:none !important;}
+    body.printing-doctor #doctorOverlay{position:static;display:block;overflow:visible;background:#fff;}
+    body.printing-doctor .no-print{display:none !important;}
+    body.printing-doctor .dv-table{min-width:0;font-size:11px;}
+    body.printing-doctor .dv-table-wrap{overflow:visible;}
+  }
 </style>
 </head>
 <body>
@@ -1313,6 +1395,23 @@
   </div>
 </div>
 
+<!-- DOCTOR VIEW -->
+<div class="fullpage-modal-overlay" id="doctorOverlay">
+  <div class="fullpage-modal-inner doctor-inner">
+    <button class="fullpage-modal-close no-print" id="doctorCloseBtn" aria-label="Close">✕</button>
+    <div class="push-modal-title">Health log · Ashley Quintana</div>
+    <div class="dv-controls">
+      <label>From <input type="date" id="doctorFrom"></label>
+      <label>To <input type="date" id="doctorTo"></label>
+      <div class="dv-actions no-print">
+        <button class="sync-btn" id="doctorCopyBtn" type="button">Copy as text</button>
+        <button class="sync-btn" id="doctorPrintBtn" type="button">Print / PDF</button>
+      </div>
+    </div>
+    <div id="doctorBody"></div>
+  </div>
+</div>
+
 <!-- MEDICATIONS MODAL -->
 <div class="push-modal-overlay" id="medsEditOverlay">
   <div class="push-modal-card meds-edit-card">
@@ -1402,6 +1501,7 @@
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="plansBtn">★ Plans</button>
     <button class="drawer-item role-ashley-only" id="medsEditBtn">💊 Medications</button>
+    <button class="drawer-item role-ashley-only" id="doctorViewBtn">🩺 Doctor view</button>
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="hardRefreshBtn">↻ Hard refresh</button>
     <div class="drawer-divider"></div>
@@ -1665,6 +1765,14 @@
       <button class="nav-arrow" id="weekNext">›</button>
     </div>
 
+    <!-- REST STATUS -->
+    <div class="card role-ashley-only" id="restCard">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Rest Status</div>
+      </div>
+      <div id="restBody"><div class="empty-hint">Loading…</div></div>
+    </div>
+
     <div class="card">
       <div class="card-title-row">
         <div class="card-title">This Week</div>
@@ -1751,6 +1859,15 @@
       <div class="section-bar">Shopping List</div>
       <div id="shoppingList"></div>
       <div class="add-row"><button class="add-btn" id="addShopBtn">+ add item</button></div>
+    </div>
+
+    <!-- HEALTH THIS WEEK -->
+    <div class="card role-ashley-only" id="healthWeekCard">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Meds &amp; Vitals</div>
+        <button class="sync-btn" id="healthDoctorBtn" type="button">🩺 Doctor view</button>
+      </div>
+      <div id="healthWeekBody"><div class="empty-hint">Loading…</div></div>
     </div>
 
     <!-- MY BODY -->
@@ -4355,6 +4472,7 @@ function fmtFullRange(start, end){
 
 /* ================= WEEK VIEW ================= */
 function renderWeek(){
+  setTimeout(()=>{ try{ renderRestStatus(); renderHealthWeek(); }catch(e){ console.error(e); } },0);
   const sunEnd = new Date(weekViewDate); sunEnd.setDate(weekViewDate.getDate()+6);
   document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
@@ -4580,6 +4698,7 @@ function renderWeekTasksTable(){
     totalsRow.appendChild(td);
   });
   body.appendChild(totalsRow);
+  if(typeof renderRestStatus==='function') renderRestStatus();
 }
 
 /* ---------------- Peek-at-the-other-person's-week modal (Week tab) ----------------
@@ -5401,6 +5520,252 @@ document.getElementById('medsEditBtn').onclick=()=>{ closeDrawer(); openMedsEdit
 document.getElementById('medsEditCancelBtn').onclick=closeMedsEditor;
 document.getElementById('medsEditSaveBtn').onclick=saveMedsEditor;
 document.getElementById('medsEditAddBtn').onclick=()=>{ medsDraft.push({med:'',qty:'',slot:'AM'}); drawMedsEditor(); };
+
+/* ================= REST STATUS (Week view, Ashley-only) =================
+   Mirrors the morning brief's rest signals, judged on load and recovery, never pace:
+   weekly load (task est. hours + work meetings) vs target (25, or 15 in a recovery week),
+   heaviest day, full days off, late work (focus/work meeting past 5pm). Pace is info only. */
+const REST_WORK_COLORS = ['7','9','8',''];   // Peacock, Blueberry, Graphite, default color
+const REST_CHURCH_COLORS = ['1','3'];
+const restCalCache = {};
+async function restWeekEvents(monIso){
+  if(restCalCache.hasOwnProperty(monIso)) return restCalCache[monIso];
+  try{
+    const token = await getFreshGoogleAccessToken(); if(!token) return null;
+    const start = new Date(monIso+'T00:00:00'); const end = new Date(start); end.setDate(end.getDate()+7);
+    const params = new URLSearchParams({timeMin:start.toISOString(), timeMax:end.toISOString(), singleEvents:'true', orderBy:'startTime', maxResults:'250'});
+    ['default','focusTime','outOfOffice'].forEach(t=>params.append('eventTypes', t));
+    const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params.toString(), {headers:{'Authorization':'Bearer '+token}});
+    if(!res.ok) return null;
+    const data = await res.json();
+    const evs = (data.items||[]).filter(ev=>ev.status!=='cancelled' && !(ev.attendees||[]).some(a=>a.self && a.responseStatus==='declined')).map(ev=>{
+      const allDay = !!(ev.start && ev.start.date);
+      return {
+        allDay, type: ev.eventType||'default', colorId: String(ev.colorId||''),
+        start: allDay ? new Date(ev.start.date+'T00:00:00') : new Date(ev.start.dateTime),
+        end: allDay ? new Date((ev.end&&ev.end.date||ev.start.date)+'T00:00:00') : new Date((ev.end&&ev.end.dateTime)||ev.start.dateTime)
+      };
+    });
+    restCalCache[monIso] = evs; return evs;
+  }catch(e){ console.error('rest calendar', e); return null; }
+}
+function restCompute(monIso, byDay, events){
+  const mon = new Date(monIso+'T00:00:00');
+  const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i);
+    const tasks = (byDay&&byDay[k])||[];
+    return {k, date:d, taskH: tasks.reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
+      doneH: tasks.filter(taskIsDone).reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
+      nTasks: tasks.length, meetH:0, focusH:0, late:false, churchSun:false, ooo:false}; });
+  (events||[]).forEach(ev=>{
+    if(ev.allDay){
+      if(ev.type!=='outOfOffice') return;
+      days.forEach(d=>{ const nx=new Date(d.date); nx.setDate(nx.getDate()+1); if(ev.start<nx && ev.end>d.date) d.ooo=true; });
+      return;
+    }
+    const di = Math.floor((new Date(ev.start.getFullYear(),ev.start.getMonth(),ev.start.getDate()) - mon)/864e5);
+    if(di<0||di>6) return;
+    const d = days[di], hrs = Math.max(0,(ev.end-ev.start)/36e5);
+    const endsLate = (ev.end.getDate()!==ev.start.getDate()) || (ev.end.getHours()*60+ev.end.getMinutes() > 17*60);
+    if(ev.type==='outOfOffice'){ if(hrs>=4) d.ooo=true; return; }
+    if(ev.type==='focusTime'){ d.focusH+=hrs; if(endsLate) d.late=true; return; }
+    if(REST_WORK_COLORS.includes(ev.colorId)){ d.meetH+=hrs; if(endsLate) d.late=true; return; }
+    if(REST_CHURCH_COLORS.includes(ev.colorId) && d.date.getDay()===0) d.churchSun=true;
+  });
+  days.forEach(d=>{ d.load=d.taskH+d.meetH; d.off = d.ooo || (d.nTasks===0 && d.meetH===0 && d.focusH===0 && !d.churchSun); });
+  const load = days.reduce((s,d)=>s+d.load,0);
+  const heavy = Math.max(...days.map(d=>d.load));
+  let b2b=false; for(let i=1;i<7;i++) if(days[i].load>8 && days[i-1].load>8) b2b=true;
+  const off = days.filter(d=>d.off).length;
+  const lateN = days.filter(d=>d.late).length;
+  const doneH = days.reduce((s,d)=>s+d.doneH,0), focusH = days.reduce((s,d)=>s+d.focusH,0);
+  const oooLoad = days.filter(d=>d.ooo).reduce((s,d)=>s+d.taskH,0);
+  return {days, load, heavy, b2b, off, lateN, doneH, focusH, pace: focusH>0 ? doneH/focusH : null, oooLoad};
+}
+function restColors(r, target){
+  const c = {
+    load: r.load<=target ? 'green' : (r.load<=target+5 ? 'amber' : 'red'),
+    heavy: (r.heavy>8 || r.b2b) ? 'red' : (r.heavy>6 ? 'amber' : 'green'),
+    off: r.off>=1 ? 'green' : 'red',
+    late: r.lateN===0 ? 'green' : (r.lateN===1 ? 'amber' : 'red')
+  };
+  const rank={green:0,amber:1,red:2};
+  c.overall = ['load','heavy','off','late'].map(k=>c[k]).sort((a,b)=>rank[b]-rank[a])[0];
+  return c;
+}
+const fmtH = h => (Math.round(h*10)/10)+'h';
+let restRenderSeq = 0;
+async function renderRestStatus(){
+  const body = document.getElementById('restBody'); if(!body) return;
+  if(currentRole==='david'){ document.getElementById('restCard').style.display='none'; return; }
+  const seq = ++restRenderSeq;
+  const monIso = isoDate(weekViewDate);
+  const prev = new Date(weekViewDate); prev.setDate(prev.getDate()-7); const prevIso = isoDate(prev);
+  const thisMon = isoDate(mondayOfWeek(stripTime(new Date())));
+  const isCurrent = monIso===thisMon, isFuture = monIso>thisMon;
+  if(!body.dataset.loaded || body.dataset.week!==monIso){ body.innerHTML='<div class="empty-hint">Checking this week and last…</div>'; }
+  const [evs, prevEvs, prevWeek] = await Promise.all([restWeekEvents(monIso), restWeekEvents(prevIso), sget('week-'+prevIso)]);
+  if(seq!==restRenderSeq) return;
+  const cur = restCompute(monIso, weekData.hubspotTasksByDay||{}, evs||[]);
+  const last = restCompute(prevIso, (prevWeek&&prevWeek.hubspotTasksByDay)||{}, prevEvs||[]);
+  const lastC = restColors(last, 25);
+  const mode = weekData.restMode || 'auto';
+  const recovery = mode==='recovery' || (mode==='auto' && lastC.overall==='red');
+  const target = recovery ? 15 : 25;
+  const curC = restColors(cur, target);
+  const label = isCurrent ? 'This week' : (isFuture ? 'Planned week' : 'This week (past)');
+
+  const tile = (key, name, value, rule, color)=>`<div class="rest-tile"><div class="rest-tile-top"><span class="rest-dot ${color}"></span>${name}</div><div class="rest-tile-val">${value}</div><div class="rest-tile-rule">${rule}</div></div>`;
+  const offRule = 'Green ≥ 1 · Red 0';
+  let html = `<div class="rest-pills">
+      <span class="rest-pill ${lastC.overall}">Last week · ${lastC.overall}</span>
+      <span class="rest-pill ${curC.overall} big">${label} · ${curC.overall}</span>
+    </div>
+    <div class="rest-target">
+      <span>Target <b>${target}h</b>${recovery ? ' · <b>recovery week</b>' : ''}</span>
+      <button type="button" class="rest-mode-btn" id="restModeBtn">${mode==='auto' ? (recovery ? 'Auto: last week was red' : 'Auto') : (mode==='recovery' ? 'Recovery (set by you)' : 'Normal (set by you)')} ▾</button>
+    </div>
+    <div class="rest-tiles">
+      ${tile('load','Weekly load', fmtH(cur.load), `Green ≤ ${target} · Amber ≤ ${target+5} · Red > ${target+5}`, curC.load)}
+      ${tile('heavy','Heaviest day', fmtH(cur.heavy), 'Green ≤ 6h · Amber ≤ 8h · Red > 8h or two 8h+ days in a row', curC.heavy)}
+      ${tile('off','Full days off', String(cur.off), offRule, curC.off)}
+      ${tile('late','Late work', cur.lateN+(cur.lateN===1?' day':' days'), 'Past 5pm. Green 0 · Amber 1 · Red 2+', curC.late)}
+    </div>`;
+  const notes = [];
+  if(cur.load>target) notes.push(`Over target by <b>${fmtH(cur.load-target)}</b>. Move personal, book and household tasks first; protect client deadlines.`);
+  if(cur.oooLoad>0) notes.push(`${fmtH(cur.oooLoad)} of tasks fall on out-of-office days. That's load to move, not capacity.`);
+  if(cur.off===0) notes.push('No full day off yet. Protect one before adding anything.');
+  if(cur.pace!==null){
+    const sprint = cur.pace>=1.5 && cur.load>25;
+    notes.push(`Pace ${cur.pace.toFixed(1)}× (${fmtH(cur.doneH)} done in ${fmtH(cur.focusH)} focus time)${sprint ? ' · <b class="rest-red-txt">Sprinting</b>' : ''}. Info only: speed isn't capacity.`);
+  }
+  if(!evs) notes.push('Calendar couldn\'t be read, so meetings and late work aren\'t counted. Tap ↻ Sync on the Day view, then reopen.');
+  if(notes.length) html += `<ul class="rest-notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`;
+  html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off?'off':''} ${d.load>8?'red':(d.load>6?'amber':'')}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.off?'off':fmtH(d.load)}</b></div>`).join('')}</div>`;
+  body.innerHTML = html; body.dataset.loaded='1'; body.dataset.week=monIso;
+  document.getElementById('restModeBtn').onclick=()=>{
+    const order=['auto','recovery','normal']; weekData.restMode = order[(order.indexOf(mode)+1)%3];
+    saveWeekDebounced(); renderRestStatus();
+  };
+}
+
+/* ================= HEALTH TRENDS + DOCTOR VIEW ================= */
+async function sgetRange(prefix, fromIso, toIso){
+  if(!currentUser) return {};
+  try{
+    const {data, error} = await sb.from('planner_data').select('key,value').eq('user_id', currentUser.id)
+      .gte('key', prefix+fromIso).lte('key', prefix+toIso);
+    if(error) throw error;
+    const out={}; (data||[]).forEach(r=>{ out[r.key.slice(prefix.length)] = r.value; }); return out;
+  }catch(e){ console.error('sgetRange', e); return {}; }
+}
+function healthDay(iso, rec){
+  const todayIso = isoDate(stripTime(new Date()));
+  const {doses, ap} = medsScheduleFor(iso);
+  rec = rec || {}; const log = rec.doses || {};
+  const ids = new Set(doses.map(d=>d.id)); Object.keys(log).forEach(id=>ids.add(id));
+  const items = [...ids].map(id=>{ const d = doses.find(x=>x.id===id); const st = log[id];
+    return {id, med: d ? d.med : (MEDS_REGULAR.find(r=>r.id===id)||{}).med || id, qty: (st&&st.qty)||(d&&d.qty)||'', slot: d? d.slot : '', status: st ? st.status : (iso<todayIso ? 'missed' : 'pending')}; });
+  const v = rec.vitals || {};
+  return {iso, items, taken: items.filter(i=>i.status==='taken').length,
+    due: items.filter(i=>i.status!=='pending').length, scheduled: items.length,
+    sys:v.sys??null, dia:v.dia??null, pulse:v.pulse??null, glucose:v.glucose??null, feel: rec.feel||'',
+    protocol: ap ? (ap.p.name+' day '+(ap.dayIdx+1)) : '', future: iso>todayIso};
+}
+function healthStats(days){
+  const nums = k => days.map(d=>d[k]).filter(x=>typeof x==='number' && !isNaN(x));
+  const agg = k => { const a=nums(k); return a.length ? {avg:a.reduce((s,x)=>s+x,0)/a.length, min:Math.min(...a), max:Math.max(...a), n:a.length} : null; };
+  const due = days.reduce((s,d)=>s+d.due,0), taken = days.reduce((s,d)=>s+d.taken,0);
+  return {sys:agg('sys'), dia:agg('dia'), pulse:agg('pulse'), glucose:agg('glucose'), due, taken,
+    missed: days.reduce((s,d)=>s+d.items.filter(i=>i.status==='missed').length,0),
+    skipped: days.reduce((s,d)=>s+d.items.filter(i=>i.status==='skipped').length,0)};
+}
+function healthSpark(vals, color){
+  const pts = vals.map((v,i)=>({v,i})).filter(p=>typeof p.v==='number');
+  if(pts.length<1) return '<div class="hs-none">No readings</div>';
+  const lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v)), span=(hi-lo)||1, n=vals.length-1||1;
+  const xy = p=>[(p.i/n)*100, 30-((p.v-lo)/span)*24-3];
+  const line = pts.map((p,j)=>(j?'L':'M')+xy(p).map(x=>x.toFixed(1)).join(' ')).join(' ');
+  return `<svg class="hs-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p=>{const [x,y]=xy(p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6" fill="${color}" vector-effect="non-scaling-stroke"/>`}).join('')}</svg>`;
+}
+const r0 = x => x==null ? '—' : String(Math.round(x));
+let healthSeq = 0;
+async function renderHealthWeek(){
+  const body = document.getElementById('healthWeekBody'); if(!body) return;
+  if(currentRole==='david') return;
+  const seq = ++healthSeq;
+  if(!medsConfigLoaded) await loadMedsConfig();
+  const monIso = isoDate(weekViewDate); const sun = new Date(weekViewDate); sun.setDate(sun.getDate()+6);
+  const recs = await sgetRange('meds-', monIso, isoDate(sun));
+  if(seq!==healthSeq) return;
+  const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(weekViewDate); d.setDate(d.getDate()+i); const iso=isoDate(d); return healthDay(iso, recs[iso]); });
+  const st = healthStats(days);
+  const pct = st.due ? Math.round(st.taken/st.due*100) : null;
+  const labels = ['M','T','W','T','F','S','S'];
+  body.innerHTML = `
+    <div class="hw-tiles">
+      <div class="hw-tile"><div class="hw-k">Doses taken</div><div class="hw-v">${st.due ? st.taken+' / '+st.due : '—'}</div><div class="hw-s">${pct!==null ? pct+'%' : 'none due yet'}${st.missed ? ' · '+st.missed+' not logged' : ''}</div></div>
+      <div class="hw-tile"><div class="hw-k">Blood pressure</div><div class="hw-v">${st.sys ? r0(st.sys.avg)+'/'+r0(st.dia&&st.dia.avg) : '—'}</div><div class="hw-s">${st.sys ? 'avg of '+st.sys.n+' · '+r0(st.sys.min)+'–'+r0(st.sys.max)+' sys' : 'no readings'}</div>${healthSpark(days.map(d=>d.sys),'#2E89C0')}</div>
+      <div class="hw-tile"><div class="hw-k">Glucose</div><div class="hw-v">${st.glucose ? r0(st.glucose.avg) : '—'}<small>${st.glucose?' mg/dL':''}</small></div><div class="hw-s">${st.glucose ? 'avg of '+st.glucose.n+' · '+r0(st.glucose.min)+'–'+r0(st.glucose.max) : 'no readings'}</div>${healthSpark(days.map(d=>d.glucose),'#5EA07A')}</div>
+    </div>
+    <div class="hw-days">${days.map((d,i)=>{
+      const cls = d.future || d.scheduled===0 ? 'none' : (d.due===0 ? 'pending' : (d.taken===d.due ? 'all' : (d.taken>0 ? 'part' : 'miss')));
+      return `<div class="hw-day ${cls}" title="${d.iso}"><span>${labels[i]}</span><b>${d.scheduled? d.taken+'/'+d.scheduled : '–'}</b></div>`;}).join('')}</div>`;
+}
+
+/* Doctor view: full-page report for any date range, printable / copyable */
+let doctorLast = null;
+async function openDoctorView(){
+  const ov = document.getElementById('doctorOverlay'); ov.classList.add('show');
+  const fromEl = document.getElementById('doctorFrom'), toEl = document.getElementById('doctorTo');
+  if(!fromEl.value){ const t=stripTime(new Date()); const f=new Date(t); f.setDate(f.getDate()-13); fromEl.value=isoDate(f); toEl.value=isoDate(t); }
+  await renderDoctorView();
+}
+async function renderDoctorView(){
+  const out = document.getElementById('doctorBody');
+  const fromIso = document.getElementById('doctorFrom').value, toIso = document.getElementById('doctorTo').value;
+  if(!fromIso || !toIso || fromIso>toIso){ out.innerHTML='<div class="empty-hint">Pick a start date before the end date.</div>'; return; }
+  out.innerHTML='<div class="empty-hint">Loading…</div>';
+  if(!medsConfigLoaded) await loadMedsConfig();
+  const recs = await sgetRange('meds-', fromIso, toIso);
+  const days=[]; for(let d=new Date(fromIso+'T12:00:00'); isoDate(stripTime(d))<=toIso; d.setDate(d.getDate()+1)){ const iso=isoDate(stripTime(d)); days.push(healthDay(iso, recs[iso])); }
+  const shown = days.filter(d=>!d.future);
+  const st = healthStats(shown);
+  const pct = st.due ? Math.round(st.taken/st.due*100) : null;
+  const rng = a => a ? (a.n===1 ? `${r0(a.avg)} (1 reading)` : `${r0(a.avg)} avg (${r0(a.min)}–${r0(a.max)}, ${a.n} readings)`) : 'no readings';
+  const fmtD = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const doseTxt = d => d.items.map(i=>`${i.med} ${i.qty}${i.slot?' ('+(i.slot==='AM'?'AM':i.slot==='PM'?'PM':i.slot==='MID'?'midday':'bed')+')':''}: ${i.status==='taken'?'taken':(i.status==='missed'?'not logged':i.status)}`).join('; ');
+  out.innerHTML = `
+    <div class="dv-summary">
+      <div><span>Doses logged taken</span><b>${st.due ? st.taken+' of '+st.due+(pct!==null?' ('+pct+'%)':'') : '—'}</b><small>${st.missed} not logged · ${st.skipped} skipped</small></div>
+      <div><span>Blood pressure</span><b>${st.sys ? r0(st.sys.avg)+'/'+r0(st.dia&&st.dia.avg) : '—'}</b><small>Sys ${rng(st.sys)}<br>Dia ${rng(st.dia)}</small></div>
+      <div><span>Pulse</span><b>${st.pulse ? r0(st.pulse.avg) : '—'}</b><small>${rng(st.pulse)}</small></div>
+      <div><span>Fasting glucose</span><b>${st.glucose ? r0(st.glucose.avg) : '—'}</b><small>mg/dL · ${rng(st.glucose)}</small></div>
+    </div>
+    <div class="dv-table-wrap"><table class="dv-table">
+      <thead><tr><th>Date</th><th>Medications</th><th>BP</th><th>Pulse</th><th>Glucose</th><th>Notes</th></tr></thead>
+      <tbody>${shown.map(d=>`<tr>
+        <td class="dv-date">${fmtD(d.iso)}${d.protocol?`<div class="dv-proto">${esc(d.protocol)}</div>`:''}</td>
+        <td>${d.items.length ? d.items.map(i=>`<div class="dv-dose ${i.status}">${esc(i.med)} <span>${esc(i.qty)}</span> <em>${i.status==='taken'?'✓':(i.status==='missed'?'not logged':i.status)}</em></div>`).join('') : '—'}</td>
+        <td class="num" data-l="BP">${d.sys!=null ? d.sys+'/'+(d.dia??'—') : '—'}</td>
+        <td class="num" data-l="Pulse">${d.pulse??'—'}</td>
+        <td class="num" data-l="Glucose">${d.glucose??'—'}</td>
+        <td class="dv-note" data-l="Notes">${esc(d.feel)}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <p class="dv-foot">Logged by Ashley Quintana in her planner. Doses are shown as taken, skipped, or not logged against her scheduled medications; "not logged" means no entry was made, not necessarily a missed dose.</p>`;
+  doctorLast = `Health log, ${fmtD(fromIso)} – ${fmtD(toIso)}\n`
+    + `Doses logged as taken: ${st.taken} of ${st.due}${pct!==null?' ('+pct+'%)':''}; ${st.missed} not logged, ${st.skipped} skipped\n`
+    + `BP: sys ${rng(st.sys)}; dia ${rng(st.dia)}\nPulse: ${rng(st.pulse)}\nFasting glucose (mg/dL): ${rng(st.glucose)}\n\n`
+    + shown.map(d=>`${fmtD(d.iso)}${d.protocol?' ['+d.protocol+']':''}\n  Meds: ${doseTxt(d)||'—'}\n  BP ${d.sys!=null?d.sys+'/'+(d.dia??'—'):'—'} · Pulse ${d.pulse??'—'} · Glucose ${d.glucose??'—'}${d.feel?'\n  Notes: '+d.feel:''}`).join('\n');
+}
+document.getElementById('doctorCloseBtn').onclick=()=>document.getElementById('doctorOverlay').classList.remove('show');
+document.getElementById('doctorFrom').onchange=renderDoctorView;
+document.getElementById('doctorTo').onchange=renderDoctorView;
+document.getElementById('doctorPrintBtn').onclick=()=>{ document.body.classList.add('printing-doctor'); window.print(); setTimeout(()=>document.body.classList.remove('printing-doctor'),500); };
+document.getElementById('doctorCopyBtn').onclick=async(e)=>{ const b=e.currentTarget; try{ await navigator.clipboard.writeText(doctorLast||''); b.textContent='✓ Copied'; }catch(_){ b.textContent='Couldn\'t copy'; } setTimeout(()=>b.textContent='Copy as text',1800); };
+document.getElementById('doctorViewBtn').onclick=()=>{ closeDrawer(); openDoctorView(); };
+document.getElementById('healthDoctorBtn').onclick=()=>openDoctorView();
+window.addEventListener('afterprint', ()=>document.body.classList.remove('printing-doctor'));
 </script>
 </body>
 </html>
