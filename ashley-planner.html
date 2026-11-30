@@ -5523,7 +5523,8 @@ document.getElementById('medsEditAddBtn').onclick=()=>{ medsDraft.push({med:'',q
 
 /* ================= REST STATUS (Week view, Ashley-only) =================
    Mirrors the morning brief's rest signals, judged on load and recovery, never pace:
-   weekly load (task est. hours + work meetings) vs target (25, or 15 in a recovery week),
+   weekly load (task est. hours + work meetings) vs target (30, or 20 in a recovery week),
+   counting only work tasks: Project/Client "Personal" and "Home" never count toward load,
    heaviest day, full days off, late work (focus/work meeting past 5pm). Pace is info only. */
 const REST_WORK_COLORS = ['7','9','8',''];   // Peacock, Blueberry, Graphite, default color
 const REST_CHURCH_COLORS = ['1','3'];
@@ -5549,11 +5550,27 @@ async function restWeekEvents(monIso){
     restCalCache[monIso] = evs; return evs;
   }catch(e){ console.error('rest calendar', e); return null; }
 }
-function restCompute(monIso, byDay, events){
+const REST_EXCLUDED_PROJECTS = ['Personal','Home'];
+const REST_TARGET = {normal:30, recovery:20};
+const restProjCache = {};
+async function restProjectMap(monIso){
+  if(restProjCache[monIso]) return restProjCache[monIso];
+  try{
+    const sun = new Date(monIso+'T12:00:00'); sun.setDate(sun.getDate()+6);
+    const { data, error } = await sb.functions.invoke('hubspot-tasks', { body: { action:'listAll', quarterStart: monIso, quarterEnd: isoDate(stripTime(sun)) } });
+    if(error || !Array.isArray(data)) return null;
+    const m = {}; data.forEach(t=>{ m[t.id] = t.projectClient || ''; });
+    restProjCache[monIso] = m; return m;
+  }catch(e){ console.error('rest projects', e); return null; }
+}
+function restCompute(monIso, byDay, events, projMap){
   const mon = new Date(monIso+'T00:00:00');
   const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i);
-    const tasks = (byDay&&byDay[k])||[];
-    return {k, date:d, taskH: tasks.reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
+    const all = (byDay&&byDay[k])||[];
+    const isPersonal = t => projMap && REST_EXCLUDED_PROJECTS.includes(projMap[t.id] || t.projectClient || '');
+    const tasks = all.filter(t=>!isPersonal(t));
+    const personalH = all.filter(isPersonal).reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0);
+    return {k, date:d, personalH, taskH: tasks.reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
       doneH: tasks.filter(taskIsDone).reduce((s,t)=>s+(parseFloat(t.estimatedTime)||0),0),
       nTasks: tasks.length, meetH:0, focusH:0, late:false, churchSun:false, ooo:false}; });
   (events||[]).forEach(ev=>{
@@ -5579,7 +5596,8 @@ function restCompute(monIso, byDay, events){
   const lateN = days.filter(d=>d.late).length;
   const doneH = days.reduce((s,d)=>s+d.doneH,0), focusH = days.reduce((s,d)=>s+d.focusH,0);
   const oooLoad = days.filter(d=>d.ooo).reduce((s,d)=>s+d.taskH,0);
-  return {days, load, heavy, b2b, off, lateN, doneH, focusH, pace: focusH>0 ? doneH/focusH : null, oooLoad};
+  const personalH = days.reduce((s,d)=>s+d.personalH,0);
+  return {days, load, heavy, b2b, off, lateN, doneH, focusH, pace: focusH>0 ? doneH/focusH : null, oooLoad, personalH};
 }
 function restColors(r, target){
   const c = {
@@ -5603,14 +5621,14 @@ async function renderRestStatus(){
   const thisMon = isoDate(mondayOfWeek(stripTime(new Date())));
   const isCurrent = monIso===thisMon, isFuture = monIso>thisMon;
   if(!body.dataset.loaded || body.dataset.week!==monIso){ body.innerHTML='<div class="empty-hint">Checking this week and last…</div>'; }
-  const [evs, prevEvs, prevWeek] = await Promise.all([restWeekEvents(monIso), restWeekEvents(prevIso), sget('week-'+prevIso)]);
+  const [evs, prevEvs, prevWeek, proj, prevProj] = await Promise.all([restWeekEvents(monIso), restWeekEvents(prevIso), sget('week-'+prevIso), restProjectMap(monIso), restProjectMap(prevIso)]);
   if(seq!==restRenderSeq) return;
-  const cur = restCompute(monIso, weekData.hubspotTasksByDay||{}, evs||[]);
-  const last = restCompute(prevIso, (prevWeek&&prevWeek.hubspotTasksByDay)||{}, prevEvs||[]);
-  const lastC = restColors(last, 25);
+  const cur = restCompute(monIso, weekData.hubspotTasksByDay||{}, evs||[], proj);
+  const last = restCompute(prevIso, (prevWeek&&prevWeek.hubspotTasksByDay)||{}, prevEvs||[], prevProj);
+  const lastC = restColors(last, REST_TARGET.normal);
   const mode = weekData.restMode || 'auto';
   const recovery = mode==='recovery' || (mode==='auto' && lastC.overall==='red');
-  const target = recovery ? 15 : 25;
+  const target = recovery ? REST_TARGET.recovery : REST_TARGET.normal;
   const curC = restColors(cur, target);
   const label = isCurrent ? 'This week' : (isFuture ? 'Planned week' : 'This week (past)');
 
@@ -5631,11 +5649,13 @@ async function renderRestStatus(){
       ${tile('late','Late work', cur.lateN+(cur.lateN===1?' day':' days'), 'Past 5pm. Green 0 · Amber 1 · Red 2+', curC.late)}
     </div>`;
   const notes = [];
-  if(cur.load>target) notes.push(`Over target by <b>${fmtH(cur.load-target)}</b>. Move personal, book and household tasks first; protect client deadlines.`);
+  if(cur.load>target) notes.push(`Over target by <b>${fmtH(cur.load-target)}</b>. Move flexible work first (book, admin); protect client deadlines.`);
+  if(cur.personalH>0) notes.push(`Not counted: ${fmtH(cur.personalH)} of Personal/Home tasks.`);
+  if(!proj) notes.push('Couldn\'t read Project/Client tags, so personal tasks may be counted. Tap Sync and reopen.');
   if(cur.oooLoad>0) notes.push(`${fmtH(cur.oooLoad)} of tasks fall on out-of-office days. That's load to move, not capacity.`);
   if(cur.off===0) notes.push('No full day off yet. Protect one before adding anything.');
   if(cur.pace!==null){
-    const sprint = cur.pace>=1.5 && cur.load>25;
+    const sprint = cur.pace>=1.5 && cur.load>REST_TARGET.normal;
     notes.push(`Pace ${cur.pace.toFixed(1)}× (${fmtH(cur.doneH)} done in ${fmtH(cur.focusH)} focus time)${sprint ? ' · <b class="rest-red-txt">Sprinting</b>' : ''}. Info only: speed isn't capacity.`);
   }
   if(!evs) notes.push('Calendar couldn\'t be read, so meetings and late work aren\'t counted. Tap ↻ Sync on the Day view, then reopen.');
