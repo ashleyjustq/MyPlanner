@@ -1127,6 +1127,22 @@
   .plan-remove:hover{background:#fff;color:var(--ink);}
   .plans-empty{color:var(--muted);font-size:13.5px;padding:6px 2px;}
   .plans-add{display:flex;flex-direction:column;gap:8px;}
+  /* ---- Shopping list departments ---- */
+  .shop-group{border:1px solid var(--border);border-radius:16px;margin:8px 0;overflow:hidden;background:#fff;}
+  .shop-group-head{display:flex;align-items:center;gap:10px;width:100%;border:none;background:#F5F2FA;padding:12px 14px;min-height:44px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;color:var(--ink);text-align:left;}
+  .shop-group-head:hover{background:var(--accent-soft,#E9F7FC);}
+  .shop-chev{display:inline-block;transition:transform .15s;color:var(--muted);font-size:12px;width:12px;}
+  .shop-group.collapsed .shop-chev{transform:rotate(-90deg);}
+  .shop-dept{flex:1;}
+  .shop-count{background:#fff;border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);font-weight:600;}
+  .shop-group-head.all-done .shop-count{background:#E3F2E8;color:#2F6B47;}
+  .shop-group.collapsed .shop-group-body{display:none;}
+  .shop-group-body{padding:4px 12px 8px;}
+  .shop-row{align-items:center;}
+  .shop-dept-select{border:1px solid var(--border);border-radius:999px;background:#fff;font-family:inherit;font-size:12px;color:var(--muted);padding:4px 8px;max-width:118px;flex-shrink:0;}
+  .shop-add-in{border:none;background:transparent;color:var(--accent-ink,#1D5F7A);font-family:inherit;font-size:13px;font-weight:600;padding:8px 2px;cursor:pointer;}
+  @media (max-width:640px){ .shop-dept-select{max-width:92px;} }
+  @media (prefers-reduced-motion:reduce){ .shop-chev{transition:none;} }
 </style>
 </head>
 <body>
@@ -4608,26 +4624,75 @@ function renderMeals(){
     body.appendChild(tr);
   });
 
+  renderShoppingList();
+}
+
+/* ---- Shopping list, grouped + collapsible by department ----
+   Items are {text, done, cat}. Legacy "Produce" items are split into
+   Fruit / Vegetables by name; anything without a cat lands in Other. */
+const SHOP_DEPTS = ['Fruit','Vegetables','Meat & Seafood','Dairy','Bakery','Pantry','Snacks','Frozen','Drinks','Household','Other'];
+const SHOP_FRUIT_RE = /\b(banana|apple|grape|clementine|strawberr|blueberr|raspberr|blackberr|kiwi|orange|lime|lemon|pear|peach|plum|mango|pineapple|melon|cherr|berries|fruit)/i;
+function shopDeptOf(item){
+  let c = (item.cat||'').trim();
+  if(c==='Produce'){ c = SHOP_FRUIT_RE.test(item.text||'') ? 'Fruit' : 'Vegetables'; item.cat = c; }
+  if(!c){ c='Other'; }
+  return c;
+}
+function shopCollapsed(){ try{ return JSON.parse(localStorage.getItem('shopCollapsed')||'{}')||{}; }catch(_){ return {}; } }
+function setShopCollapsed(m){ try{ localStorage.setItem('shopCollapsed', JSON.stringify(m)); }catch(_){} }
+
+function renderShoppingList(){
   const sl=document.getElementById('shoppingList'); sl.innerHTML='';
-  if(mealsData.shopping.length===0){
+  mealsData.shopping = mealsData.shopping.map(it=> typeof it==='string' ? {text:it,done:false,cat:''} : it);
+  const groups = {};
+  mealsData.shopping.forEach(it=>{ const d=shopDeptOf(it); (groups[d]=groups[d]||[]).push(it); });
+  const order = SHOP_DEPTS.filter(d=>groups[d]).concat(Object.keys(groups).filter(d=>!SHOP_DEPTS.includes(d)));
+  if(!order.length){
     const hint=document.createElement('div'); hint.className='empty-hint'; hint.textContent='No items yet.';
     sl.appendChild(hint);
   }
-  mealsData.shopping.forEach((item,i)=>{
-    const val = typeof item==='string' ? {text:item,done:false} : item;
-    mealsData.shopping[i]=val;
-    const row=document.createElement('div'); row.className='task-row';
-    const chk=document.createElement('div'); chk.className='chk'+(val.done?' checked':'');
-    chk.onclick=()=>{ val.done=!val.done; renderMeals(); saveMealsDebounced(); };
-    const inp=document.createElement('input'); inp.type='text'; inp.value=val.text; inp.placeholder='item…';
-    if(val.done) inp.classList.add('done');
-    inp.oninput=()=>{ val.text=inp.value; saveMealsDebounced(); };
-    const del=document.createElement('button'); del.className='del-btn'; del.textContent='✕';
-    del.onclick=()=>{ mealsData.shopping.splice(i,1); renderMeals(); saveMealsDebounced(); };
-    row.appendChild(chk); row.appendChild(inp); row.appendChild(del); sl.appendChild(row);
+  const collapsed = shopCollapsed();
+  const allDepts = SHOP_DEPTS.concat(order.filter(d=>!SHOP_DEPTS.includes(d)));
+
+  order.forEach(dept=>{
+    const items = groups[dept].slice().sort((x,y)=>(x.done?1:0)-(y.done?1:0));
+    const doneN = items.filter(i=>i.done).length;
+    const isCollapsed = collapsed[dept]!==undefined ? collapsed[dept] : (doneN===items.length);
+    const grp=document.createElement('div'); grp.className='shop-group'+(isCollapsed?' collapsed':'');
+    const head=document.createElement('button'); head.type='button'; head.className='shop-group-head';
+    head.setAttribute('aria-expanded', String(!isCollapsed));
+    head.innerHTML='<span class="shop-chev">▾</span><span class="shop-dept"></span><span class="shop-count"></span>';
+    head.querySelector('.shop-dept').textContent=dept;
+    head.querySelector('.shop-count').textContent = doneN ? (doneN+'/'+items.length) : String(items.length);
+    if(doneN===items.length) head.classList.add('all-done');
+    head.onclick=()=>{ const m=shopCollapsed(); m[dept]=!grp.classList.contains('collapsed'); setShopCollapsed(m); renderShoppingList(); };
+    grp.appendChild(head);
+
+    const body=document.createElement('div'); body.className='shop-group-body';
+    items.forEach(val=>{
+      const row=document.createElement('div'); row.className='task-row shop-row';
+      const chk=document.createElement('div'); chk.className='chk'+(val.done?' checked':'');
+      chk.onclick=()=>{ val.done=!val.done; renderShoppingList(); saveMealsDebounced(); };
+      const inp=document.createElement('input'); inp.type='text'; inp.value=val.text; inp.placeholder='item…';
+      if(val.done) inp.classList.add('done');
+      inp.oninput=()=>{ val.text=inp.value; saveMealsDebounced(); };
+      const sel=document.createElement('select'); sel.className='shop-dept-select'; sel.setAttribute('aria-label','Department');
+      allDepts.forEach(d=>{ const o=document.createElement('option'); o.value=d; o.textContent=d; if(d===dept) o.selected=true; sel.appendChild(o); });
+      sel.onchange=()=>{ val.cat=sel.value; renderShoppingList(); saveMealsDebounced(); };
+      const del=document.createElement('button'); del.className='del-btn'; del.textContent='✕';
+      del.onclick=()=>{ const i=mealsData.shopping.indexOf(val); if(i>-1) mealsData.shopping.splice(i,1); renderShoppingList(); saveMealsDebounced(); };
+      row.append(chk, inp, sel, del); body.appendChild(row);
+    });
+    const add=document.createElement('button'); add.type='button'; add.className='shop-add-in';
+    add.textContent='+ add to '+dept;
+    add.onclick=()=>{ mealsData.shopping.push({text:'',done:false,cat:dept}); const m=shopCollapsed(); m[dept]=false; setShopCollapsed(m); renderShoppingList(); saveMealsDebounced(); };
+    body.appendChild(add);
+    grp.appendChild(body);
+    sl.appendChild(grp);
   });
+
   document.getElementById('addShopBtn').onclick=()=>{
-    mealsData.shopping.push({text:'',done:false}); renderMeals(); saveMealsDebounced();
+    mealsData.shopping.push({text:'',done:false,cat:'Other'}); const m=shopCollapsed(); m['Other']=false; setShopCollapsed(m); renderShoppingList(); saveMealsDebounced();
   };
 }
 
