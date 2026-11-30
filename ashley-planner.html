@@ -730,6 +730,25 @@
   .week-task-item span{flex:1;word-break:break-word;}
   .week-task-item.wk-done span{color:var(--muted);opacity:.75;}
 
+  /* Task Planner: collapsible weekend (desktop/iPad only; phones stack by day) */
+  .wknd-count{display:none;}
+  @media(min-width:641px){
+    #weekTasksTable th.wknd-col{cursor:pointer;user-select:none;}
+    #weekTasksTable th.wknd-col:hover{opacity:.85;}
+    #weekTasksTable .wknd-arrow{font-size:.85em;margin-left:3px;opacity:.7;}
+    #weekTasksTable.wknd-collapsed th.wknd-col{width:56px;padding-left:2px;padding-right:2px;}
+    #weekTasksTable.wknd-collapsed td.wknd-cell .week-task-item,
+    #weekTasksTable.wknd-collapsed td.wknd-cell .empty-hint{display:none;}
+    #weekTasksTable.wknd-collapsed td.wknd-cell{text-align:center;cursor:pointer;background:#FBFAFD;}
+    #weekTasksTable.wknd-collapsed td.wknd-cell .wknd-count{
+      display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;
+      padding:0 6px;border-radius:999px;background:#F5F2FA;color:var(--muted);
+      font-size:12px;font-weight:700;margin-top:4px;
+    }
+    #weekTasksTable.wknd-collapsed td.wknd-cell .wknd-count.has{background:var(--plum,#322846);color:#fff;}
+    #weekTasksTable.wknd-collapsed td.week-task-total.wknd-cell{font-size:11px !important;cursor:default;}
+  }
+
   /* Month view calendar grid */
   .month-grid-wrap{overflow-x:auto;margin-bottom:6px;}
   .month-table{width:100%;border-collapse:collapse;font-size:11px;min-width:680px;table-layout:fixed;}
@@ -1837,7 +1856,7 @@
       <div class="rest-hint" id="weekTasksHint" style="margin-bottom:6px;">Planned tasks from HubSpot for this week.</div>
       <div class="meal-grid-wrap">
         <table class="meal-table" id="weekTasksTable">
-          <thead><tr><th></th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th>SAT</th><th>SUN</th></tr></thead>
+          <thead><tr><th></th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th class="wknd-col" title="Show/hide weekend">SAT<span class="wknd-arrow"></span></th><th class="wknd-col" title="Show/hide weekend">SUN<span class="wknd-arrow"></span></th></tr></thead>
           <tbody id="weekTasksBody"></tbody>
         </table>
       </div>
@@ -4610,6 +4629,22 @@ function renderDayMealsTable(containerId){
   container.appendChild(table);
 }
 
+/* Weekend collapse for the Task Planner (desktop). Defaults to collapsed;
+   remembered per device. Tap SAT/SUN header or a weekend cell to toggle. */
+function wkndCollapsed(){ try{ return localStorage.getItem('wkTasksWkndCollapsed')!=='0'; }catch(_){ return true; } }
+function applyWkndCollapse(){
+  const tbl=document.getElementById('weekTasksTable'); if(!tbl) return;
+  const c=wkndCollapsed();
+  tbl.classList.toggle('wknd-collapsed', c);
+  tbl.querySelectorAll('th.wknd-col .wknd-arrow').forEach(a=>{ a.textContent = c ? '▸' : '◂'; });
+}
+function toggleWkndCollapse(){
+  try{ localStorage.setItem('wkTasksWkndCollapsed', wkndCollapsed() ? '0' : '1'); }catch(_){}
+  applyWkndCollapse();
+}
+document.querySelectorAll('#weekTasksTable th.wknd-col').forEach(th=>{ th.onclick=toggleWkndCollapse; });
+applyWkndCollapse();
+
 /* Renders the Task Planner: one row of per-day task checklists (completed
    tasks show green + faded, same as the Day tab's Planned Tasks; not-started
    and in-progress both show as an open checkbox — status isn't filtered on
@@ -4638,6 +4673,18 @@ function renderWeekTasksTable(){
     const td=document.createElement('td'); td.className='week-task-cell';
     td.style.setProperty('--o', di*10); td.dataset.day = PHONE_DAY_NAMES[di];
     const tasks = byDay[dayKey] || [];
+    if(di>=5){
+      td.classList.add('wknd-cell');
+      const open = tasks.filter(t=>!taskIsDone(t)).length;
+      const badge=document.createElement('div'); badge.className='wknd-count'+(open?' has':'');
+      badge.textContent = tasks.length ? String(open) : '—';
+      badge.title = tasks.length ? (open+' open of '+tasks.length+' — tap to expand weekend') : 'No tasks';
+      td.appendChild(badge);
+      td.addEventListener('click', e=>{
+        const tbl=document.getElementById('weekTasksTable');
+        if(tbl && tbl.classList.contains('wknd-collapsed') && !isPhoneWidth()){ e.stopPropagation(); toggleWkndCollapse(); }
+      }, true);
+    }
     if(tasks.length===0){
       const hint=document.createElement('div'); hint.className='empty-hint'; hint.style.fontSize='10.5px';
       hint.textContent='—';
@@ -4692,6 +4739,7 @@ function renderWeekTasksTable(){
     const td=document.createElement('td'); td.className='week-task-cell week-task-total';
     td.style.cssText='text-align:center;vertical-align:middle;font-weight:700;font-size:12px;color:var(--ink);';
     td.style.setProperty('--o', di*10+1);
+    if(di>=5) td.classList.add('wknd-cell');
     const tasks = byDay[dayKey] || [];
     const total = tasks.reduce((sum,t)=> sum + (parseFloat(t.estimatedTime)||0), 0);
     td.textContent = total>0 ? (Math.round(total*100)/100)+'h' : '—';
