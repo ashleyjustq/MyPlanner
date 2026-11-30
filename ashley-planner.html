@@ -1156,6 +1156,16 @@
   .med-edit-del{border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:999px;}
   .med-edit-del:hover{background:#fff;color:var(--ink);}
   @media (max-width:480px){ .med-edit{grid-template-columns:1fr;} }
+  /* ---- Set the Shape: never overflow; one row per day on phones ---- */
+  .week-days{grid-template-columns:repeat(7,minmax(0,1fr));}
+  .week-day-col .type-pill{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  @media (max-width:640px){
+    .week-days{grid-template-columns:minmax(0,1fr);gap:6px;}
+    .week-day-col,#view-week .week-day-col{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;text-align:left;border-radius:999px;}
+    .week-day-col .dname,#view-week .week-day-col .dname{width:42px;margin:0;flex-shrink:0;font-size:14px;}
+    .week-day-col .type-pills{flex-direction:row;flex:1;gap:6px;}
+    .week-day-col .type-pill,#view-week .week-day-col .type-pill{flex:1;font-size:13px;padding:8px 4px;min-height:36px;display:flex;align-items:center;justify-content:center;}
+  }
 </style>
 </head>
 <body>
