@@ -1166,6 +1166,13 @@
     .week-day-col .type-pills{flex-direction:row;flex:1;gap:6px;}
     .week-day-col .type-pill,#view-week .week-day-col .type-pill{flex:1;font-size:13px;padding:8px 4px;min-height:36px;display:flex;align-items:center;justify-content:center;}
   }
+  /* ---- Navbar on phones: clear the floating menu button, keep the title on one line ---- */
+  @media (max-width:640px){
+    #appRoot .navbar{padding:8px 8px 8px 50px;gap:6px;}
+    #appRoot .navbar-center{min-width:0;}
+    #appRoot .navbar-center>div{font-size:19px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    #appRoot .jump-btn{font-size:11px;}
+  }
 </style>
 </head>
 <body>
@@ -2746,6 +2753,7 @@ function mondayOfWeek(d){
   return stripTime(m);
 }
 function fmtLong(d){ return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}); }
+function isPhoneWidth(){ try{ return window.matchMedia('(max-width:640px)').matches; }catch(_){ return false; } }
 function fmtShort(d){ return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
 /* "Today" / "Tomorrow" for exactly those two cases, the actual day name otherwise —
    mirrors the same pattern used for the Month view's title. */
@@ -3636,7 +3644,7 @@ function updateBrowsedQuarterActualsUI(){
 
 /* ================= DAY VIEW ================= */
 function renderDay(){
-  document.getElementById('navDayLabel').textContent = fmtLong(selectedDate);
+  document.getElementById('navDayLabel').textContent = isPhoneWidth() ? selectedDate.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : fmtLong(selectedDate);
 
   // David's Day view has no weekend/weekday split (per scope) — always use
   // the (trimmed via CSS) weekday template for him, regardless of the
@@ -4322,7 +4330,7 @@ function fmtFullRange(start, end){
 /* ================= WEEK VIEW ================= */
 function renderWeek(){
   const sunEnd = new Date(weekViewDate); sunEnd.setDate(weekViewDate.getDate()+6);
-  document.getElementById('navWeekLabel').textContent = fmtFullRange(weekViewDate, sunEnd);
+  document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
   document.getElementById('mealsWeekOfLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
 
