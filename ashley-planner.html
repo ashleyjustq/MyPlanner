@@ -1223,8 +1223,20 @@
   .rest-pill.green{background:#E3F2E8;color:#2F6B47}.rest-pill.amber{background:#FBF0D9;color:#8A5A00}.rest-pill.red{background:#FBE3E6;color:#B3263A}
   .rest-target{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-bottom:12px;flex-wrap:wrap;}
   .rest-mode-btn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;}
-  .rest-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
-  @media (max-width:640px){.rest-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .rest-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+  @media (max-width:640px){.rest-tiles{grid-template-columns:1fr;}}
+  .rest-week{border:1px solid var(--lav);border-radius:18px;padding:14px;background:#FCFBFE;}
+  .rest-week + .rest-week{margin-top:12px;}
+  .rest-week.current{background:#fff;}
+  .rest-week-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:12px;font-size:13.5px;}
+  .rest-week-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink);}
+  .rest-week-range{color:var(--ink);font-weight:600;}
+  .rest-week-tgt{color:var(--muted);}
+  .rest-week-head .rest-mode-btn{margin-left:auto;}
+  .rest-suggest{color:#8A5A00;font-weight:700;}
+  .rest-dot.info{background:#C9C2D6;}
+  .rest-sprint{font-size:12px;font-weight:700;}
+  .rest-week .rest-tile{background:#F5F2FA;}
   .rest-tile{background:#F5F2FA;border-radius:16px;padding:12px;}
   .rest-tile-top{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;}
   .rest-dot{width:9px;height:9px;border-radius:999px;flex-shrink:0;}
@@ -5571,9 +5583,14 @@ document.getElementById('medsEditAddBtn').onclick=()=>{ medsDraft.push({med:'',q
 
 /* ================= REST STATUS (Week view, Ashley-only) =================
    Mirrors the morning brief's rest signals, judged on load and recovery, never pace:
-   weekly load (task est. hours + work meetings) vs target (30, or 20 in a recovery week),
+   weekly load (task est. hours + work meetings) vs target,
    counting only work tasks: Project/Client "Personal" and "Home" never count toward load,
-   heaviest day, full days off, late work (focus/work meeting past 5pm). Pace is info only. */
+   heaviest day, full days off, late work (focus/work meeting past 5pm). Pace is info only.
+   Recovery week is OPT-IN, never automatic: the target is 20h ONLY when
+   week-<Monday>.restMode === 'recovery' (set by tapping "Take recovery week").
+   Any other value ('auto', 'normal', missing) = normal week, 30h. A red last week
+   only SUGGESTS a recovery week. The morning brief reads this same restMode flag.
+   Layout: one row per week. Row 1 = last week (judged against 30h), Row 2 = this week. */
 const REST_WORK_COLORS = ['7','9','8',''];   // Peacock, Blueberry, Graphite, default color
 const REST_CHURCH_COLORS = ['1','3'];
 const restCalCache = {};
@@ -5684,44 +5701,58 @@ async function renderRestStatus(){
   const cur = restCompute(monIso, weekData.hubspotTasksByDay||{}, evs||[], proj);
   const last = restCompute(prevIso, (prevWeek&&prevWeek.hubspotTasksByDay)||{}, prevEvs||[], prevProj);
   const lastC = restColors(last, REST_TARGET.normal);
-  const mode = weekData.restMode || 'auto';
-  const recovery = mode==='recovery' || (mode==='auto' && lastC.overall==='red');
+  const recovery = weekData.restMode === 'recovery';   // opt-in only
+  const suggested = !recovery && lastC.overall==='red';
   const target = recovery ? REST_TARGET.recovery : REST_TARGET.normal;
   const curC = restColors(cur, target);
   const label = isCurrent ? 'This week' : (isFuture ? 'Planned week' : 'This week (past)');
+  const range = iso => { const a=new Date(iso+'T00:00:00'), b=new Date(a); b.setDate(a.getDate()+6); return fmtShort(a)+' – '+fmtShort(b); };
 
-  const tile = (key, name, value, rule, color)=>`<div class="rest-tile"><div class="rest-tile-top"><span class="rest-dot ${color}"></span>${name}</div><div class="rest-tile-val">${value}</div><div class="rest-tile-rule">${rule}</div></div>`;
-  const offRule = 'Green ≥ 1 · Red 0';
-  let html = `<div class="rest-pills">
-      <span class="rest-pill ${lastC.overall}">Last week · ${lastC.overall}</span>
-      <span class="rest-pill ${curC.overall} big">${label} · ${curC.overall}</span>
-    </div>
-    <div class="rest-target">
-      <span>Target <b>${target}h</b>${recovery ? ' · <b>recovery week</b>' : ''}</span>
-      <button type="button" class="rest-mode-btn" id="restModeBtn">${mode==='auto' ? (recovery ? 'Auto: last week was red' : 'Auto') : (mode==='recovery' ? 'Recovery (set by you)' : 'Normal (set by you)')} ▾</button>
-    </div>
-    <div class="rest-tiles">
-      ${tile('load','Weekly load', fmtH(cur.load), `Green ≤ ${target} · Amber ≤ ${target+5} · Red > ${target+5}`, curC.load)}
-      ${tile('heavy','Heaviest day', fmtH(cur.heavy), 'Green ≤ 6h · Amber ≤ 8h · Red > 8h or two 8h+ days in a row', curC.heavy)}
-      ${tile('off','Full days off', String(cur.off), offRule, curC.off)}
-      ${tile('late','Late work', cur.lateN+(cur.lateN===1?' day':' days'), 'Past 5pm. Green 0 · Amber 1 · Red 2+', curC.late)}
+  const tile = (name, value, rule, color)=>`<div class="rest-tile"><div class="rest-tile-top">${color ? `<span class="rest-dot ${color}"></span>` : '<span class="rest-dot info"></span>'}${name}</div><div class="rest-tile-val">${value}</div><div class="rest-tile-rule">${rule}</div></div>`;
+  const tiles = (r, c, tgt)=>{
+    const sprint = r.pace!==null && r.pace>=1.5 && r.load>REST_TARGET.normal;
+    return `<div class="rest-tiles">
+      ${tile('Weekly load', fmtH(r.load), `Green ≤ ${tgt} · Amber ≤ ${tgt+5} · Red > ${tgt+5}`, c.load)}
+      ${tile('Heaviest day', fmtH(r.heavy), 'Green ≤ 6h · Amber ≤ 8h · Red > 8h or two 8h+ days in a row', c.heavy)}
+      ${tile('Full days off', String(r.off), 'Green ≥ 1 · Red 0', c.off)}
+      ${tile('Late work', r.lateN+(r.lateN===1?' day':' days'), 'Past 5pm. Green 0 · Amber 1 · Red 2+', c.late)}
+      ${tile('Pace', r.pace!==null ? r.pace.toFixed(1)+'×'+(sprint?' <span class="rest-red-txt rest-sprint">Sprinting</span>':'') : '—',
+        r.pace!==null ? `${fmtH(r.doneH)} done in ${fmtH(r.focusH)} focus. Info only: speed isn't capacity.` : 'No focus time logged. Info only.', null)}
     </div>`;
+  };
+
+  let html = `<div class="rest-week">
+      <div class="rest-week-head">
+        <span class="rest-week-label">Last week</span>
+        <span class="rest-pill ${lastC.overall}">${lastC.overall}</span>
+        <span class="rest-week-range">${range(prevIso)}</span>
+        <span class="rest-week-tgt">judged against ${REST_TARGET.normal}h</span>
+      </div>
+      ${tiles(last, lastC, REST_TARGET.normal)}
+    </div>
+    <div class="rest-week current">
+      <div class="rest-week-head">
+        <span class="rest-week-label">${label}</span>
+        <span class="rest-pill ${curC.overall}">${curC.overall}</span>
+        <span class="rest-week-range">${range(monIso)}</span>
+        <span class="rest-week-tgt">Target <b>${target}h</b>${recovery ? ' · <b>recovery week</b>' : ''}${suggested ? ' · <span class="rest-suggest">Recovery week suggested</span>' : ''}</span>
+        <button type="button" class="rest-mode-btn" id="restModeBtn">${recovery ? 'Back to normal week' : 'Take recovery week'}</button>
+      </div>
+      ${tiles(cur, curC, target)}`;
   const notes = [];
+  if(suggested) notes.push(`Last week was red, so a ${REST_TARGET.recovery}h recovery week is suggested (this week is ${fmtH(cur.load)}). It only applies if you tap Take recovery week.`);
   if(cur.load>target) notes.push(`Over target by <b>${fmtH(cur.load-target)}</b>. Move flexible work first (book, admin); protect client deadlines.`);
   if(cur.personalH>0) notes.push(`Not counted: ${fmtH(cur.personalH)} of household tasks (cleaning, cooking, shopping, errands).`);
   if(!proj) notes.push('Couldn\'t read Project/Client tags; household tasks were picked out by title only.');
   if(cur.oooLoad>0) notes.push(`${fmtH(cur.oooLoad)} of tasks fall on out-of-office days. That's load to move, not capacity.`);
   if(cur.off===0) notes.push('No full day off yet. Protect one before adding anything.');
-  if(cur.pace!==null){
-    const sprint = cur.pace>=1.5 && cur.load>REST_TARGET.normal;
-    notes.push(`Pace ${cur.pace.toFixed(1)}× (${fmtH(cur.doneH)} done in ${fmtH(cur.focusH)} focus time)${sprint ? ' · <b class="rest-red-txt">Sprinting</b>' : ''}. Info only: speed isn't capacity.`);
-  }
   if(!evs) notes.push('Calendar couldn\'t be read, so meetings and late work aren\'t counted. Tap ↻ Sync on the Day view, then reopen.');
   if(notes.length) html += `<ul class="rest-notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`;
   html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off && !(d.ooo && d.taskH>0) ?'off':''} ${d.ooo && d.taskH>0 ? 'ooo-load' : (d.load>8?'red':(d.load>6?'amber':''))}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.ooo ? 'OOO' : (d.off?'off':fmtH(d.load))}</b></div>`).join('')}</div>`;
+  html += `</div>`;
   body.innerHTML = html; body.dataset.loaded='1'; body.dataset.week=monIso;
   document.getElementById('restModeBtn').onclick=()=>{
-    const order=['auto','recovery','normal']; weekData.restMode = order[(order.indexOf(mode)+1)%3];
+    weekData.restMode = recovery ? 'normal' : 'recovery';
     saveWeekDebounced(); renderRestStatus();
   };
 }
