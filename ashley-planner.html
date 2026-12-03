@@ -1796,14 +1796,6 @@
       <button class="nav-arrow" id="weekNext">›</button>
     </div>
 
-    <!-- REST STATUS -->
-    <div class="card role-ashley-only" id="restCard">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">Rest Status</div>
-      </div>
-      <div id="restBody"><div class="empty-hint">Loading…</div></div>
-    </div>
-
     <div class="card">
       <div class="card-title-row">
         <div class="card-title">This Week</div>
@@ -1815,6 +1807,12 @@
       <div class="section-bar role-ashley-only">Set the Shape <span class="sub">rest days first</span></div>
       <div class="week-days role-ashley-only" id="weekDaysGrid"></div>
       <div class="rest-hint role-ashley-only" style="margin-bottom:6px;">Tap a day's name to jump to that Day page.</div>
+
+      <!-- REST STATUS (inside This Week, under Set the Shape) -->
+      <div class="role-ashley-only" id="restCard">
+        <div class="section-bar">Rest Status</div>
+        <div id="restBody" style="margin-bottom:6px;"><div class="empty-hint">Loading…</div></div>
+      </div>
 
       <div class="section-bar">This Week's Top Moves</div>
       <div id="movesList"></div>
