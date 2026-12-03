@@ -1007,6 +1007,14 @@
     border-radius:999px;border-color:var(--lav);color:var(--accent-ink);background:#fff;
   }
   .card-collapse-btn:hover{border-color:var(--accent-ink);background:var(--accent-soft);}
+  @media(max-width:640px){
+    /* Clear the collapse toggle vertically instead of reserving horizontal
+       space on every wrapped line of the title row — avoids an awkward
+       empty gap when a title row wraps (e.g. badges wrapping below a title). */
+    .card{padding-top:46px;}
+    .card-collapse-btn{top:12px;}
+    .card-title-row{padding-right:0;}
+  }
   .header-badge{color:var(--accent-ink);}
   .badge{background:var(--accent-soft);color:var(--accent-ink);font-weight:500;font-size:11px;text-transform:uppercase;}
   .view-as-david-btn{background:#fff;border-color:var(--lav);border-radius:999px;color:var(--plum);}
@@ -1110,7 +1118,7 @@
     .tab-btn{font-size:11px;letter-spacing:.04em;}
   }
   /* ---- Meds & Vitals ---- */
-  .meds-protocol-badge{background:#FFF1D6;color:#9A6400;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;margin-right:34px;}
+  .meds-protocol-badge{background:#FFF1D6;color:#9A6400;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;}
   .meds-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
   @media (max-width:640px){.meds-grid{grid-template-columns:1fr;}}
   .med-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);font-size:14.5px;}
