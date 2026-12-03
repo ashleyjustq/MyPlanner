@@ -5590,7 +5590,7 @@ document.getElementById('medsEditAddBtn').onclick=()=>{ medsDraft.push({med:'',q
    week-<Monday>.restMode === 'recovery' (set by tapping "Take recovery week").
    Any other value ('auto', 'normal', missing) = normal week, 30h. A red last week
    only SUGGESTS a recovery week. The morning brief reads this same restMode flag.
-   Layout: one row per week. Row 1 = last week (judged against 30h), Row 2 = this week. */
+   Layout: shows only the viewed week's status; toggle weeks with the Week view arrows. */
 const REST_WORK_COLORS = ['7','9','8',''];   // Peacock, Blueberry, Graphite, default color
 const REST_CHURCH_COLORS = ['1','3'];
 const restCalCache = {};
@@ -5721,16 +5721,9 @@ async function renderRestStatus(){
     </div>`;
   };
 
-  let html = `<div class="rest-week">
-      <div class="rest-week-head">
-        <span class="rest-week-label">Last week</span>
-        <span class="rest-pill ${lastC.overall}">${lastC.overall}</span>
-        <span class="rest-week-range">${range(prevIso)}</span>
-        <span class="rest-week-tgt">judged against ${REST_TARGET.normal}h</span>
-      </div>
-      ${tiles(last, lastC, REST_TARGET.normal)}
-    </div>
-    <div class="rest-week current">
+  // Only the viewed week is shown; use the week arrows to see other weeks.
+  // Last week is still computed so a red week can suggest a recovery week.
+  let html = `<div class="rest-week current">
       <div class="rest-week-head">
         <span class="rest-week-label">${label}</span>
         <span class="rest-pill ${curC.overall}">${curC.overall}</span>
