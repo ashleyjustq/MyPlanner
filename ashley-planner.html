@@ -1234,6 +1234,8 @@
   .rest-week-tgt{color:var(--muted);}
   .rest-week-head .rest-mode-btn{margin-left:auto;}
   .rest-suggest{color:#8A5A00;font-weight:700;}
+  .rest-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .rest-bar .rest-sync-btn{background:#fff;text-transform:none;letter-spacing:0;font-size:12px;padding:4px 10px;}
   .rest-dot.info{background:#C9C2D6;}
   .rest-sprint{font-size:12px;font-weight:700;}
   .rest-week .rest-tile{background:#F5F2FA;}
@@ -1810,7 +1812,7 @@
 
       <!-- REST STATUS (inside This Week, under Set the Shape) -->
       <div class="role-ashley-only" id="restCard">
-        <div class="section-bar">Rest Status</div>
+        <div class="section-bar rest-bar"><span>Rest Status</span><button type="button" class="sync-btn rest-sync-btn" id="restSyncBtn" title="Re-pull this week's calendar and HubSpot tasks">↻ Sync</button></div>
         <div id="restBody" style="margin-bottom:6px;"><div class="empty-hint">Loading…</div></div>
       </div>
 
@@ -4595,12 +4597,13 @@ function renderWeek(){
   syncWeekTasksBtn.onclick = async ()=>{
     const monIso = isoDate(weekViewDate);
     const sunIso = isoDate(new Date(weekViewDate.getTime() + 6*86400000));
+    if(typeof restClearCache==='function') restClearCache(monIso);  // Rest Status re-reads the calendar too
     const grouped = await syncWeekHubspotTasks(monIso, sunIso, syncWeekTasksBtn);
     if(grouped !== null){
       weekData.hubspotTasksByDay = grouped;
       saveWeekDebounced();
       renderWeekTasksTable();
-    }
+    }else if(typeof renderRestStatus==='function') renderRestStatus();
   };
 
   renderMeals();
@@ -4729,7 +4732,7 @@ function renderWeekTasksTable(){
         const newDone = !taskIsDone(t);
         chk.className='chk'+(newDone?' checked':''); item.classList.toggle('wk-done', newDone);
         const ok = await updateHubspotTaskStatus(t.id, newDone);
-        if(ok){ t.done=newDone; saveWeekDebounced(); }
+        if(ok){ t.done=newDone; saveWeekDebounced(); if(typeof renderRestStatus==='function') renderRestStatus(); }
         else{
           chk.className='chk'+(isDone?' checked':''); item.classList.toggle('wk-done', isDone);
           alert('Could not update this task in HubSpot.');
@@ -5684,6 +5687,22 @@ function restColors(r, target){
   return c;
 }
 const fmtH = h => (Math.round(h*10)/10)+'h';
+// Drop cached calendar events + Project/Client tags for a week and the week before it,
+// so the next render re-reads Google Calendar and HubSpot instead of the page-load snapshot.
+function restClearCache(monIso){
+  const prev = new Date(monIso+'T00:00:00'); prev.setDate(prev.getDate()-7);
+  [monIso, isoDate(prev)].forEach(k=>{ delete restCalCache[k]; delete restProjCache[k]; });
+}
+// Rest Status ↻ Sync: fresh calendar + fresh HubSpot tasks for the viewed week, then recalc.
+async function restSyncNow(btn){
+  const monIso = isoDate(weekViewDate), keyAtCall = currentWeekKey;
+  const sunIso = isoDate(new Date(weekViewDate.getTime() + 6*86400000));
+  restClearCache(monIso);
+  const grouped = await syncWeekHubspotTasks(monIso, sunIso, btn);
+  if(currentWeekKey !== keyAtCall) return;   // navigated away mid-sync
+  if(grouped !== null){ weekData.hubspotTasksByDay = grouped; saveWeekDebounced(); }
+  renderWeekTasksTable();   // re-renders the Task Planner and calls renderRestStatus()
+}
 let restRenderSeq = 0;
 async function renderRestStatus(){
   const body = document.getElementById('restBody'); if(!body) return;
@@ -5742,6 +5761,8 @@ async function renderRestStatus(){
   html += `<div class="rest-days">${cur.days.map(d=>`<div class="rest-day ${d.off && !(d.ooo && d.taskH>0) ?'off':''} ${d.ooo && d.taskH>0 ? 'ooo-load' : (d.load>8?'red':(d.load>6?'amber':''))}"><span>${['M','T','W','T','F','S','S'][cur.days.indexOf(d)]}</span><b>${d.ooo ? 'OOO' : (d.off?'off':fmtH(d.load))}</b></div>`).join('')}</div>`;
   html += `</div>`;
   body.innerHTML = html; body.dataset.loaded='1'; body.dataset.week=monIso;
+  const syncBtn = document.getElementById('restSyncBtn');
+  if(syncBtn) syncBtn.onclick=()=>restSyncNow(syncBtn);
   document.getElementById('restModeBtn').onclick=()=>{
     weekData.restMode = recovery ? 'normal' : 'recovery';
     saveWeekDebounced(); renderRestStatus();
