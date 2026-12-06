@@ -1324,6 +1324,10 @@
   .rec-btn.primary{background:var(--grad-accent);color:var(--accent-ink);border-color:transparent;box-shadow:0 6px 18px rgba(80,170,210,.25);}
   .rec-btn.on{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-strong);}
   .rec-btn.danger{color:var(--personal);}
+  #view-recipes .card-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  #recNewBtn{margin-left:auto;}
+  .rec-toolbar .rec-select{flex:0 1 auto;}
+  @media(max-width:640px){.rec-toolbar .rec-search{flex-basis:100%;} .rec-toolbar .rec-select,.rec-toolbar #recFavBtn{flex:1 1 40%;}}
   .rec-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
   .rec-chip{border:1px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--muted);font-family:inherit;}
   .rec-chip.on{background:var(--grad-accent);color:var(--accent-ink);border-color:transparent;font-weight:600;}
@@ -2122,18 +2126,19 @@
     <div class="card">
       <div class="card-title-row">
         <div class="card-title" style="font-size:19px;">Recipes</div>
+        <button class="rec-btn primary" id="recNewBtn" type="button">+ New recipe</button>
       </div>
       <div class="rec-toolbar">
         <input class="rec-search" id="recSearch" type="search" placeholder="Search recipes or ingredients…">
+        <select class="rec-select" id="recCuisine" aria-label="Cuisine"><option value="">All cuisines</option></select>
+        <select class="rec-select" id="recType" aria-label="Type"><option value="">All types</option></select>
         <select class="rec-select" id="recSort" aria-label="Sort">
           <option value="name">A–Z</option>
           <option value="recent">Newest</option>
           <option value="rating">Top rated</option>
         </select>
         <button class="rec-btn" id="recFavBtn" type="button">♥ Favorites</button>
-        <button class="rec-btn primary" id="recNewBtn" type="button">+ New recipe</button>
       </div>
-      <div class="rec-chips" id="recChips"></div>
       <div class="rec-import-status" id="recImportStatus" style="display:none;"></div>
       <div class="rec-count" id="recCount"></div>
       <div class="rec-grid" id="recGrid"></div>
@@ -6051,7 +6056,8 @@ window.addEventListener('afterprint', ()=>document.body.classList.remove('printi
 const REC_COLS = 'id,paprika_uid,name,ingredients,directions,notes,nutrition,servings,prep_time,cook_time,source,source_url,rating,categories,favorite,thumb,difficulty,created_at,updated_at';
 let recipes = null;            // null = not loaded yet
 let recLoading = null;
-let recFilterCat = '';
+let recFilterCuisine = '';
+let recFilterType = '';
 let recFavOnly = false;
 let recOpenId = null;
 let recEditingId = null;
@@ -6090,17 +6096,25 @@ function recAllCats(){
   const s=new Set(); (recipes||[]).forEach(r=>(r.categories||[]).forEach(c=>s.add(c)));
   return [...s].sort((a,b)=>a.localeCompare(b));
 }
+/* Paprika categories are split into two dropdowns: Cuisine (where the dish
+   is from) and Type (what kind of dish it is). A category counts as a cuisine
+   if it's in REC_CUISINES or ends in "Food"; everything else is a type. */
+const REC_CUISINES = ['Asian','Italian','Mexican','Sushi','Japanese','Chinese','Thai','Indian','Korean','Vietnamese','Greek','Mediterranean','French','Spanish','Latin','Cuban','Puerto Rican','Cajun','Southern','Tex-Mex','Middle Eastern','American','BBQ'];
+function recIsCuisine(c){ return /\bfood$/i.test(c) || REC_CUISINES.some(x=>x.toLowerCase()===c.toLowerCase()); }
+function recCatLabel(c){ return c.replace(/\s+food$/i,''); }
 function renderRecipeChips(){
-  const wrap=document.getElementById('recChips'); wrap.innerHTML='';
-  const mk=(label,val)=>{
-    const b=document.createElement('button'); b.type='button'; b.className='rec-chip'+(recFilterCat===val?' on':'');
-    b.textContent=label; b.onclick=()=>{ recFilterCat = (recFilterCat===val && val!=='') ? '' : val; renderRecipeChips(); renderRecipeGrid(); };
-    wrap.appendChild(b);
+  const cats=recAllCats();
+  const fill=(id, list, allLabel, cur)=>{
+    const sel=document.getElementById(id); sel.innerHTML='';
+    const o0=document.createElement('option'); o0.value=''; o0.textContent=allLabel; sel.appendChild(o0);
+    list.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=recCatLabel(c); sel.appendChild(o); });
+    sel.value = list.includes(cur) ? cur : '';
+    return sel.value;
   };
-  mk('All','');
-  recAllCats().forEach(c=>mk(c,c));
+  recFilterCuisine = fill('recCuisine', cats.filter(recIsCuisine), 'All cuisines', recFilterCuisine);
+  recFilterType = fill('recType', cats.filter(c=>!recIsCuisine(c)), 'All types', recFilterType);
   const dl=document.getElementById('recCatList'); dl.innerHTML='';
-  recAllCats().forEach(c=>{ const o=document.createElement('option'); o.value=c; dl.appendChild(o); });
+  cats.forEach(c=>{ const o=document.createElement('option'); o.value=c; dl.appendChild(o); });
 }
 
 function recFiltered(){
@@ -6108,7 +6122,8 @@ function recFiltered(){
   const terms=q.split(/\s+/).filter(Boolean);
   let list=(recipes||[]).filter(r=>{
     if(recFavOnly && !r.favorite) return false;
-    if(recFilterCat && !(r.categories||[]).includes(recFilterCat)) return false;
+    if(recFilterCuisine && !(r.categories||[]).includes(recFilterCuisine)) return false;
+    if(recFilterType && !(r.categories||[]).includes(recFilterType)) return false;
     if(!terms.length) return true;
     const hay=(r.name+' '+(r.ingredients||'')+' '+(r.categories||[]).join(' ')+' '+(r.notes||'')).toLowerCase();
     return terms.every(t=>hay.includes(t));
@@ -6144,7 +6159,7 @@ function renderRecipeGrid(){
     const nm=document.createElement('div'); nm.className='rec-card-name'; nm.textContent=r.name;
     if(r.favorite){ const h=document.createElement('span'); h.className='rec-fav'; h.textContent=' ♥'; nm.appendChild(h); }
     const meta=document.createElement('div'); meta.className='rec-card-meta';
-    meta.textContent=[(r.categories||[]).slice(0,2).join(' · '), r.rating? '★'.repeat(r.rating):''].filter(Boolean).join('  ');
+    meta.textContent=[(r.categories||[]).slice(0,2).map(recCatLabel).join(' · '), r.rating? '★'.repeat(r.rating):''].filter(Boolean).join('  ');
     body.append(nm,meta); card.appendChild(body);
     card.onclick=()=>openRecipe(r.id);
     frag.appendChild(card);
@@ -6382,7 +6397,7 @@ function openRecEdit(r){
   recEditingId = r ? r.id : null;
   document.getElementById('recEditTitle').textContent = r ? 'Edit recipe' : 'New recipe';
   Object.entries(REC_FIELDS).forEach(([id,f])=>{ document.getElementById(id).value = r ? (r[f]||'') : ''; });
-  document.getElementById('recFCats').value = r ? (r.categories||[]).join(', ') : (recFilterCat||'');
+  document.getElementById('recFCats').value = r ? (r.categories||[]).join(', ') : [recFilterCuisine,recFilterType].filter(Boolean).join(', ');
   document.getElementById('recFPhoto').value='';
   document.getElementById('recEditErr').textContent='';
   document.getElementById('recEditOverlay').classList.add('show');
@@ -6516,6 +6531,8 @@ function initRecipes(){
   document.getElementById('recipesBtn').onclick=openRecipesFromMenu;
   document.getElementById('recSearch').addEventListener('input', debounce(renderRecipeGrid,150));
   document.getElementById('recSort').onchange=renderRecipeGrid;
+  document.getElementById('recCuisine').onchange=(e)=>{ recFilterCuisine=e.target.value; renderRecipeGrid(); };
+  document.getElementById('recType').onchange=(e)=>{ recFilterType=e.target.value; renderRecipeGrid(); };
   document.getElementById('recFavBtn').onclick=()=>{ recFavOnly=!recFavOnly; document.getElementById('recFavBtn').classList.toggle('on',recFavOnly); renderRecipeGrid(); };
   document.getElementById('recNewBtn').onclick=()=>openRecEdit(null);
   document.getElementById('recImportFile').onchange=(e)=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPaprika(f); };
