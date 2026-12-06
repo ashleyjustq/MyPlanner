@@ -2055,14 +2055,6 @@
       </div>
     </div>
 
-    <!-- HEALTH THIS WEEK -->
-    <div class="card role-ashley-only" id="healthWeekCard">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">Meds &amp; Vitals</div>
-        <button class="sync-btn" id="healthDoctorBtn" type="button">🩺 Doctor view</button>
-      </div>
-      <div id="healthWeekBody"><div class="empty-hint">Loading…</div></div>
-    </div>
 
   </div>
 
@@ -2323,6 +2315,14 @@
         <button class="nav-arrow" id="bodyNext">›</button>
       </div>
       <div id="bodyContent"></div>
+    <!-- HEALTH THIS WEEK -->
+    <div class="card role-ashley-only" id="healthWeekCard" style="display:none;">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Meds &amp; Vitals</div>
+        <button class="sync-btn" id="healthDoctorBtn" type="button">Doctor view</button>
+      </div>
+      <div id="healthWeekBody"><div class="empty-hint">Loading…</div></div>
+    </div>
     </div>
     <div class="sub-panel" data-panel="list">
       <div class="card">
@@ -4729,7 +4729,7 @@ function fmtFullRange(start, end){
 
 /* ================= WEEK VIEW ================= */
 function renderWeek(){
-  setTimeout(()=>{ try{ renderRestStatus(); renderHealthWeek(); }catch(e){ console.error(e); } },0);
+  setTimeout(()=>{ try{ renderRestStatus(); }catch(e){ console.error(e); } },0);
   const sunEnd = new Date(weekViewDate); sunEnd.setDate(weekViewDate.getDate()+6);
   document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
@@ -6015,15 +6015,16 @@ function healthSpark(vals, color){
 }
 const r0 = x => x==null ? '—' : String(Math.round(x));
 let healthSeq = 0;
-async function renderHealthWeek(){
+async function renderHealthWeek(mon){
+  mon = mon || weekViewDate;
   const body = document.getElementById('healthWeekBody'); if(!body) return;
   if(currentRole==='david') return;
   const seq = ++healthSeq;
   if(!medsConfigLoaded) await loadMedsConfig();
-  const monIso = isoDate(weekViewDate); const sun = new Date(weekViewDate); sun.setDate(sun.getDate()+6);
+  const monIso = isoDate(mon); const sun = new Date(mon); sun.setDate(sun.getDate()+6);
   const recs = await sgetRange('meds-', monIso, isoDate(sun));
   if(seq!==healthSeq) return;
-  const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(weekViewDate); d.setDate(d.getDate()+i); const iso=isoDate(d); return healthDay(iso, recs[iso]); });
+  const days = WEEK_DAY_KEYS.map((k,i)=>{ const d=new Date(mon); d.setDate(d.getDate()+i); const iso=isoDate(d); return healthDay(iso, recs[iso]); });
   const st = healthStats(days);
   const pct = st.due ? Math.round(st.taken/st.due*100) : null;
   const labels = ['M','T','W','T','F','S','S'];
@@ -6901,6 +6902,8 @@ async function renderBody(){
   const box=document.getElementById('bodyContent');
   const seq=++bodyLoadSeq;
   box.innerHTML='<div class="card"><div class="empty-hint">Loading…</div></div>';
+  const hw=document.getElementById('healthWeekCard');
+  if(hw){ hw.style.display = bodyMode==='week' ? '' : 'none'; if(bodyMode==='week') renderHealthWeek(mondayOfWeek(bodyAnchor)); }
   if(bodyMode==='day') await renderBodyDay(box, seq); else await renderBodyStats(box, seq);
 }
 
