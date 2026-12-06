@@ -1458,6 +1458,14 @@
   #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:1fr auto;}
   @media(max-width:640px){.kid-add{grid-template-columns:1fr auto;} .kid-add input[type=date]{grid-column:1 / -1;grid-row:2;}}
   .kid-done summary{font-size:12.5px;color:var(--muted);cursor:pointer;margin-top:8px;}
+  @media(max-width:640px){
+    #weekTasksBody td.week-task-cell[data-day]{cursor:pointer;}
+    #weekTasksBody td.week-task-cell.day-collapsed .week-task-item,
+    #weekTasksBody td.week-task-cell.day-collapsed .empty-hint,
+    #weekTasksBody td.week-task-cell.day-collapsed .wknd-count{display:none !important;}
+    #weekTasksBody td.week-task-cell.day-collapsed{padding-bottom:0 !important;}
+    #weekTasksBody td.week-task-cell.day-collapsed::before{margin-bottom:0 !important;}
+  }
 </style>
 </head>
 <body>
@@ -2161,7 +2169,7 @@
       </div>
       <div id="tasksWeekPanel">
     <!-- TASK PLANNER -->
-    <div class="card">
+    <div class="card" data-no-collapse>
       <div class="card-title-row">
         <div class="card-title" style="font-size:19px;">Task Planner</div>
         <button class="sync-btn" id="syncWeekTasksBtn">↻ Sync</button>
@@ -5012,6 +5020,7 @@ applyWkndCollapse();
    and in-progress both show as an open checkbox — status isn't filtered on
    the way in, so all three show up), plus a second row totaling estimated
    time per day across every task that day, done or not. */
+var wkDayCollapsed = {};
 function renderWeekTasksTable(){
   const body = document.getElementById('weekTasksBody');
   if(!body) return;
@@ -5033,8 +5042,20 @@ function renderWeekTasksTable(){
 
   WEEK_DAY_KEYS.forEach((dayKey,di)=>{
     const td=document.createElement('td'); td.className='week-task-cell';
-    td.style.setProperty('--o', di*10); td.dataset.day = PHONE_DAY_NAMES[di];
+    td.style.setProperty('--o', di*10);
     const tasks = byDay[dayKey] || [];
+    // Phone: each day collapses on its own (tap the day header). Days where
+    // everything is done start collapsed; your taps are remembered per week.
+    const dIso = isoDate(new Date(weekViewDate.getFullYear(), weekViewDate.getMonth(), weekViewDate.getDate()+di));
+    const nDone = tasks.filter(taskIsDone).length;
+    const dayColl = (dIso in wkDayCollapsed) ? wkDayCollapsed[dIso] : (tasks.length>0 && nDone===tasks.length);
+    td.dataset.day = PHONE_DAY_NAMES[di] + (tasks.length ? '  ·  '+nDone+'/'+tasks.length+' done' : '') + (dayColl ? '   ▸' : '   ▾');
+    if(dayColl) td.classList.add('day-collapsed');
+    td.addEventListener('click', e=>{
+      if(!isPhoneWidth() || e.target!==td || e.offsetY>44) return;
+      wkDayCollapsed[dIso] = !td.classList.contains('day-collapsed');
+      renderWeekTasksTable();
+    });
     if(di>=5){
       td.classList.add('wknd-cell');
       const open = tasks.filter(t=>!taskIsDone(t)).length;
@@ -5607,6 +5628,7 @@ function initCardCollapsers(){
     const titleRow = card.querySelector(':scope > .card-title-row');
     if(!titleRow) return;
     if(card.querySelector(':scope > .card-collapse-btn')) return; // already added
+    if(card.hasAttribute('data-no-collapse')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'card-collapse-btn';
@@ -7354,14 +7376,6 @@ async function tasksQuarterList(d, force){
   if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
   tasksQCache[k]={at:Date.now(), data}; return data;
 }
-// Tasks finished in a date range (by HubSpot completion date), whatever their due date.
-async function tasksCompletedIn(fromIso, toIso){
-  try{
-    const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'completedRange', fromIso, toIso } });
-    if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
-    return data;
-  }catch(e){ console.warn('completedRange', e); return []; }
-}
 function tasksStep(dir){
   if(tasksMode==='week'){ if(dir===0){ weekViewDate=mondayOfWeek(TODAY); loadWeek(); } else changeWeek(dir); return; }
   if(tasksMode==='quarter'){ if(dir===0){ quarterViewDate=stripTime(TODAY); loadQuarterTab().then(renderTasksMode); } else changeQuarter(dir).then(renderTasksMode); return; }
@@ -7397,14 +7411,22 @@ async function renderTasksMode(){
   const body=document.getElementById('tasksListBody'), meta=document.getElementById('tasksListMeta'), err=document.getElementById('tasksListErr');
   body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Loading…</td></tr>'; meta.textContent=''; err.textContent='';
   let all;
-  let doneIn=[];
-  try{ [all, doneIn]=await Promise.all([tasksQuarterList(a), tasksCompletedIn(from, to)]); }catch(e){ if(seq!==tasksSeq) return; body.innerHTML=''; err.textContent='Couldn\'t load tasks: '+(e.message||e); return; }
+  try{
+    if(tasksMode==='day'){
+      // same source as the Week planner: everything due that day, open or done
+      const [dayRes, q] = await Promise.all([
+        sb.functions.invoke('hubspot-tasks', { body:{ date: from } }),
+        tasksQuarterList(a).catch(()=>[])
+      ]);
+      const { data, error } = dayRes;
+      if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
+      all = data.map(t=>{ const m=q.find(x=>String(x.id)===String(t.id)); return Object.assign({}, m||{}, t, {dueIso: from, status: taskIsDone(t)?'Completed':((m&&m.status)||'Not Started'), projectClient: (m&&m.projectClient)||''}); });
+    } else {
+      all = await tasksQuarterList(a);
+    }
+  }catch(e){ if(seq!==tasksSeq) return; body.innerHTML=''; err.textContent='Couldn\'t load tasks: '+(e.message||e); return; }
   if(seq!==tasksSeq) return;
-  // due in this range, plus anything completed in this range (even if it was due another day)
-  const byId=new Map();
-  all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to).forEach(t=>byId.set(String(t.id), t));
-  doneIn.forEach(t=>{ if(!byId.has(String(t.id))){ const same=all.find(x=>String(x.id)===String(t.id)); byId.set(String(t.id), same||t); if(!same) all.push(t); } });
-  const list=[...byId.values()]
+  const list=all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to)
     .sort((x,y)=>(taskIsDone(x)?1:0)-(taskIsDone(y)?1:0) || (x.dueIso||'').localeCompare(y.dueIso||''));
   const done=list.filter(taskIsDone).length;
   meta.textContent = list.length ? (list.length-done)+' open · '+done+' done' : '';
