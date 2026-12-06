@@ -1313,6 +1313,56 @@
     body.printing-doctor .dv-table{min-width:0;font-size:11px;}
     body.printing-doctor .dv-table-wrap{overflow:visible;}
   }
+
+  /* ================= RECIPES ================= */
+  .rec-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+  .rec-search{flex:1 1 220px;min-width:0;border:1px solid var(--border);border-radius:999px;padding:10px 16px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink);}
+  .rec-search:focus{outline:none;border-color:var(--accent-strong);}
+  .rec-select{border:1px solid var(--border);border-radius:999px;padding:9px 12px;font-family:inherit;font-size:13px;background:#fff;color:var(--ink);}
+  .rec-btn{border:1px solid var(--border);background:#fff;color:var(--ink);border-radius:999px;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .rec-btn:hover{background:var(--accent-soft);color:var(--accent-ink);}
+  .rec-btn.primary{background:var(--grad-accent);color:var(--accent-ink);border-color:transparent;box-shadow:0 6px 18px rgba(80,170,210,.25);}
+  .rec-btn.on{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-strong);}
+  .rec-btn.danger{color:var(--personal);}
+  .rec-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+  .rec-chip{border:1px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--muted);font-family:inherit;}
+  .rec-chip.on{background:var(--grad-accent);color:var(--accent-ink);border-color:transparent;font-weight:600;}
+  .rec-count{font-size:12.5px;color:var(--muted);margin-bottom:10px;}
+  .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;}
+  .rec-card{background:var(--paper);border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer;box-shadow:var(--shadow-card);display:flex;flex-direction:column;text-align:left;padding:0;font-family:inherit;color:var(--ink);}
+  .rec-card:hover{transform:translateY(-2px);transition:transform .15s;}
+  .rec-thumb{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--sky-soft);display:block;}
+  .rec-thumb.ph{display:flex;align-items:center;justify-content:center;font-size:30px;}
+  .rec-card-body{padding:10px 12px 12px;}
+  .rec-card-name{font-weight:600;font-size:14px;line-height:1.3;}
+  .rec-card-meta{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  .rec-fav{color:#E0607E;}
+  @media(max-width:640px){.rec-grid{grid-template-columns:repeat(2,1fr);gap:10px;} .rec-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-4px;padding:0 4px 4px;} .rec-chips::-webkit-scrollbar{display:none;} .rec-chip{flex:none;}}
+
+  .rec-hero{width:100%;max-height:340px;object-fit:cover;border-radius:18px;display:block;margin-bottom:14px;background:var(--sky-soft);}
+  .rec-detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px;}
+  .rec-meta-row{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px;}
+  .rec-meta-row b{color:var(--ink);font-weight:600;}
+  .rec-stars{display:flex;gap:2px;font-size:20px;cursor:pointer;user-select:none;}
+  .rec-stars span{color:#D9D4E4;} .rec-stars span.on{color:#F2B544;}
+  .rec-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;}
+  .rec-ing{list-style:none;padding:0;margin:0;}
+  .rec-ing li{padding:6px 0;border-bottom:1px solid var(--border);font-size:14.5px;}
+  .rec-ing li.hdr{font-weight:700;border-bottom:none;padding-top:12px;}
+  .rec-dir{padding-left:20px;margin:0;} .rec-dir li{margin-bottom:10px;font-size:14.5px;line-height:1.55;}
+  .rec-notes{white-space:pre-wrap;font-size:14px;line-height:1.5;}
+  .rec-src a{color:var(--accent-ink);}
+
+  #recPlanOverlay,#recShopOverlay{z-index:7700;}
+  #recEditOverlay{z-index:7600;}
+  .rec-shop-list{max-height:45vh;overflow-y:auto;margin:6px 0;}
+  .rec-shop-item{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px;}
+  .rec-shop-item input[type=checkbox]{margin-top:3px;flex:none;}
+  .rec-shop-item select{margin-left:auto;font-size:11.5px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;flex:none;max-width:110px;}
+  .rec-shop-hdr{font-weight:700;font-size:12.5px;padding:10px 0 2px;color:var(--muted);}
+  .rec-form textarea.push-field-input{min-height:120px;resize:vertical;}
+  .rec-import-status{font-size:13px;color:var(--muted);margin:6px 0 12px;}
+  .rec-empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:14px;}
 </style>
 </head>
 <body>
@@ -1374,6 +1424,79 @@
 </div>
 
 <!-- PEEK DAY TASKS MODAL (Ashley viewing David's Day) -->
+
+<!-- RECIPE DETAIL (full page) -->
+<div class="fullpage-modal-overlay" id="recDetailOverlay">
+  <div class="fullpage-modal-inner">
+    <button class="fullpage-modal-close" id="recDetailClose" aria-label="Close">✕</button>
+    <div id="recDetailBody"></div>
+  </div>
+</div>
+
+<!-- RECIPE EDIT / NEW (full page) -->
+<div class="fullpage-modal-overlay" id="recEditOverlay">
+  <div class="fullpage-modal-inner rec-form">
+    <button class="fullpage-modal-close" id="recEditClose" aria-label="Close">✕</button>
+    <div class="push-modal-title" id="recEditTitle">New recipe</div>
+    <label class="push-field-label">Name</label><input class="push-field-input" id="recFName">
+    <label class="push-field-label">Categories (comma separated)</label><input class="push-field-input" id="recFCats" list="recCatList"><datalist id="recCatList"></datalist>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+      <div><label class="push-field-label">Servings</label><input class="push-field-input" id="recFServ"></div>
+      <div><label class="push-field-label">Prep time</label><input class="push-field-input" id="recFPrep"></div>
+      <div><label class="push-field-label">Cook time</label><input class="push-field-input" id="recFCook"></div>
+    </div>
+    <label class="push-field-label">Ingredients (one per line; end a line with ":" for a section header)</label><textarea class="push-field-input" id="recFIng"></textarea>
+    <label class="push-field-label">Directions (one step per line)</label><textarea class="push-field-input" id="recFDir"></textarea>
+    <label class="push-field-label">Notes</label><textarea class="push-field-input" id="recFNotes" style="min-height:70px;"></textarea>
+    <label class="push-field-label">Nutrition</label><textarea class="push-field-input" id="recFNut" style="min-height:50px;"></textarea>
+    <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px;">
+      <div><label class="push-field-label">Source</label><input class="push-field-input" id="recFSrc"></div>
+      <div><label class="push-field-label">Source link</label><input class="push-field-input" id="recFUrl" type="url"></div>
+    </div>
+    <label class="push-field-label">Photo</label><input type="file" id="recFPhoto" accept="image/*">
+    <div class="push-modal-error" id="recEditErr"></div>
+    <div class="push-modal-actions">
+      <button class="push-modal-cancel" id="recEditCancel">Cancel</button>
+      <button class="push-modal-submit" id="recEditSave">Save recipe</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TO MEAL PLAN -->
+<div class="push-modal-overlay" id="recPlanOverlay">
+  <div class="push-modal-card">
+    <div class="push-modal-title">Add to meal plan</div>
+    <div id="recPlanName" style="font-size:14px;margin-bottom:10px;color:var(--muted);"></div>
+    <label class="push-field-label">Day</label><input class="push-field-input" type="date" id="recPlanDate">
+    <label class="push-field-label">Meal</label>
+    <select class="push-field-input" id="recPlanSlot">
+      <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+      <option value="dinner" selected>Dinner</option><option value="snacks">Snacks</option>
+    </select>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:12px;"><input type="checkbox" id="recPlanAlsoShop"> Also add ingredients to that week's shopping list</label>
+    <div class="push-modal-error" id="recPlanErr"></div>
+    <div class="push-modal-actions">
+      <button class="push-modal-cancel" id="recPlanCancel">Cancel</button>
+      <button class="push-modal-submit" id="recPlanSave">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TO SHOPPING LIST -->
+<div class="push-modal-overlay" id="recShopOverlay">
+  <div class="push-modal-card peek-modal-card" style="max-width:460px;">
+    <div class="push-modal-title">Add to shopping list</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">Uncheck anything you already have.</div>
+    <label class="push-field-label">Shopping week of</label><input class="push-field-input" type="date" id="recShopDate">
+    <div class="rec-shop-list" id="recShopList"></div>
+    <div class="push-modal-error" id="recShopErr"></div>
+    <div class="push-modal-actions">
+      <button class="push-modal-cancel" id="recShopCancel">Cancel</button>
+      <button class="push-modal-submit" id="recShopSave">Add items</button>
+    </div>
+  </div>
+</div>
+
 <div class="push-modal-overlay" id="peekDayModalOverlay">
   <div class="push-modal-card peek-modal-card">
     <div class="push-modal-title" id="peekDayModalTitle">Tasks</div>
@@ -1562,6 +1685,7 @@
     <button class="tab-btn" data-view="week">Week</button>
     <button class="tab-btn" data-view="month">Month</button>
     <button class="tab-btn" data-view="quarter">Quarter</button>
+    <button class="tab-btn role-ashley-only" data-view="recipes">Recipes</button>
   </div>
 
   <!-- ============ DAY VIEW ============ -->
@@ -1993,6 +2117,34 @@
   </div>
 
   <!-- ============ QUARTER VIEW ============ -->
+  <!-- ============ RECIPES VIEW ============ -->
+  <div class="view" id="view-recipes">
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Recipes</div>
+      </div>
+      <div class="rec-toolbar">
+        <input class="rec-search" id="recSearch" type="search" placeholder="Search recipes or ingredients…">
+        <select class="rec-select" id="recSort" aria-label="Sort">
+          <option value="name">A–Z</option>
+          <option value="recent">Newest</option>
+          <option value="rating">Top rated</option>
+        </select>
+        <button class="rec-btn" id="recFavBtn" type="button">♥ Favorites</button>
+        <button class="rec-btn primary" id="recNewBtn" type="button">+ New recipe</button>
+      </div>
+      <div class="rec-chips" id="recChips"></div>
+      <div class="rec-import-status" id="recImportStatus" style="display:none;"></div>
+      <div class="rec-count" id="recCount"></div>
+      <div class="rec-grid" id="recGrid"></div>
+      <div style="margin-top:18px;display:flex;justify-content:flex-end;">
+        <label class="rec-btn" style="font-weight:500;color:var(--muted);">Import from Paprika…
+          <input type="file" id="recImportFile" accept=".paprikarecipes,.zip" style="display:none;">
+        </label>
+      </div>
+    </div>
+  </div>
+
   <div class="view" id="view-quarter">
 
     <div class="navbar">
@@ -3441,6 +3593,7 @@ async function init(){
       document.getElementById('view-'+btn.dataset.view).classList.add('active');
     });
   });
+  initRecipes();
 
   document.getElementById('dayPrev').onclick=()=>changeDay(-1);
   document.getElementById('dayNext').onclick=()=>changeDay(1);
@@ -5887,6 +6040,486 @@ document.getElementById('doctorCopyBtn').onclick=async(e)=>{ const b=e.currentTa
 document.getElementById('doctorViewBtn').onclick=()=>{ closeDrawer(); openDoctorView(); };
 document.getElementById('healthDoctorBtn').onclick=()=>openDoctorView();
 window.addEventListener('afterprint', ()=>document.body.classList.remove('printing-doctor'));
+/* ================= RECIPES =================
+   Recipes live in their own Supabase table (public.recipes, RLS: own rows only)
+   instead of planner_data, so a few hundred of them stay searchable. Each row
+   carries a small thumbnail (data URL) for the grid; the full-size photo lives
+   in public.recipe_photos and only loads when a recipe is opened.
+   Hooks into the planner through the same weekly meals-YYYY-MM-DD record the
+   Week tab uses: "Add to meal plan" appends the recipe name to a day/slot,
+   "Add to shopping list" pushes {text, done:false, cat} items. */
+const REC_COLS = 'id,paprika_uid,name,ingredients,directions,notes,nutrition,servings,prep_time,cook_time,source,source_url,rating,categories,favorite,thumb,difficulty,created_at,updated_at';
+let recipes = null;            // null = not loaded yet
+let recLoading = null;
+let recFilterCat = '';
+let recFavOnly = false;
+let recOpenId = null;
+let recEditingId = null;
+
+function recById(id){ return (recipes||[]).find(r=>r.id===id); }
+function recLocalIso(d){ const x=new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }
+
+async function loadRecipes(force){
+  if(recipes && !force) return recipes;
+  if(recLoading) return recLoading;
+  recLoading = (async()=>{
+    try{
+      const { data, error } = await sb.from('recipes').select(REC_COLS).eq('user_id', currentUser.id).range(0,4999);
+      if(error) throw error;
+      recipes = data || [];
+    }catch(e){
+      console.error('loadRecipes failed', e);
+      showStorageError('Could not load recipes (' + (e.message||e) + '). Try reloading.');
+      recipes = recipes || [];
+    }
+    recLoading = null;
+    return recipes;
+  })();
+  return recLoading;
+}
+
+async function showRecipesView(){
+  const grid = document.getElementById('recGrid');
+  if(recipes===null){ grid.innerHTML='<div class="rec-empty">Loading recipes…</div>'; }
+  await loadRecipes();
+  renderRecipeChips();
+  renderRecipeGrid();
+}
+
+function recAllCats(){
+  const s=new Set(); (recipes||[]).forEach(r=>(r.categories||[]).forEach(c=>s.add(c)));
+  return [...s].sort((a,b)=>a.localeCompare(b));
+}
+function renderRecipeChips(){
+  const wrap=document.getElementById('recChips'); wrap.innerHTML='';
+  const mk=(label,val)=>{
+    const b=document.createElement('button'); b.type='button'; b.className='rec-chip'+(recFilterCat===val?' on':'');
+    b.textContent=label; b.onclick=()=>{ recFilterCat = (recFilterCat===val && val!=='') ? '' : val; renderRecipeChips(); renderRecipeGrid(); };
+    wrap.appendChild(b);
+  };
+  mk('All','');
+  recAllCats().forEach(c=>mk(c,c));
+  const dl=document.getElementById('recCatList'); dl.innerHTML='';
+  recAllCats().forEach(c=>{ const o=document.createElement('option'); o.value=c; dl.appendChild(o); });
+}
+
+function recFiltered(){
+  const q=(document.getElementById('recSearch').value||'').trim().toLowerCase();
+  const terms=q.split(/\s+/).filter(Boolean);
+  let list=(recipes||[]).filter(r=>{
+    if(recFavOnly && !r.favorite) return false;
+    if(recFilterCat && !(r.categories||[]).includes(recFilterCat)) return false;
+    if(!terms.length) return true;
+    const hay=(r.name+' '+(r.ingredients||'')+' '+(r.categories||[]).join(' ')+' '+(r.notes||'')).toLowerCase();
+    return terms.every(t=>hay.includes(t));
+  });
+  const sort=document.getElementById('recSort').value;
+  if(terms.length){
+    // name matches first when searching
+    list.sort((a,b)=>{
+      const an=terms.every(t=>a.name.toLowerCase().includes(t))?0:1, bn=terms.every(t=>b.name.toLowerCase().includes(t))?0:1;
+      return an-bn || a.name.localeCompare(b.name);
+    });
+  }else if(sort==='recent') list.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  else if(sort==='rating') list.sort((a,b)=>(b.rating||0)-(a.rating||0) || (b.favorite?1:0)-(a.favorite?1:0) || a.name.localeCompare(b.name));
+  else list.sort((a,b)=>a.name.localeCompare(b.name));
+  return list;
+}
+
+function renderRecipeGrid(){
+  const grid=document.getElementById('recGrid'); grid.innerHTML='';
+  const list=recFiltered();
+  document.getElementById('recCount').textContent = recipes.length ? (list.length===recipes.length ? recipes.length+' recipes' : list.length+' of '+recipes.length+' recipes') : '';
+  if(!recipes.length){
+    grid.innerHTML='<div class="rec-empty">No recipes yet. Tap <b>Import from Paprika…</b> below to bring in your Paprika export, or add one with <b>+ New recipe</b>.</div>';
+    return;
+  }
+  if(!list.length){ grid.innerHTML='<div class="rec-empty">Nothing matches.</div>'; return; }
+  const frag=document.createDocumentFragment();
+  list.forEach(r=>{
+    const card=document.createElement('button'); card.type='button'; card.className='rec-card';
+    if(r.thumb){ const img=document.createElement('img'); img.className='rec-thumb'; img.loading='lazy'; img.alt=''; img.src=r.thumb; card.appendChild(img); }
+    else { const ph=document.createElement('div'); ph.className='rec-thumb ph'; ph.textContent='🍽'; card.appendChild(ph); }
+    const body=document.createElement('div'); body.className='rec-card-body';
+    const nm=document.createElement('div'); nm.className='rec-card-name'; nm.textContent=r.name;
+    if(r.favorite){ const h=document.createElement('span'); h.className='rec-fav'; h.textContent=' ♥'; nm.appendChild(h); }
+    const meta=document.createElement('div'); meta.className='rec-card-meta';
+    meta.textContent=[(r.categories||[]).slice(0,2).join(' · '), r.rating? '★'.repeat(r.rating):''].filter(Boolean).join('  ');
+    body.append(nm,meta); card.appendChild(body);
+    card.onclick=()=>openRecipe(r.id);
+    frag.appendChild(card);
+  });
+  grid.appendChild(frag);
+}
+
+/* ---------- detail ---------- */
+function recParseIngredients(text){
+  return String(text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{
+    const hdr = /:$/.test(s) || (/^[A-Z0-9 &,'\-]+$/.test(s) && s.length<40 && /[A-Z]/.test(s) && !/\d/.test(s));
+    return { text: s.replace(/:$/,''), header: hdr };
+  });
+}
+async function openRecipe(id){
+  const r=recById(id); if(!r) return;
+  recOpenId=id;
+  const box=document.getElementById('recDetailBody'); box.innerHTML='';
+  const hero=document.createElement('img'); hero.className='rec-hero'; hero.alt='';
+  if(r.thumb){ hero.src=r.thumb; box.appendChild(hero); }
+  const title=document.createElement('div'); title.className='push-modal-title'; title.style.fontSize='24px'; title.textContent=r.name; box.appendChild(title);
+
+  const meta=document.createElement('div'); meta.className='rec-meta-row';
+  [['Serves',r.servings],['Prep',r.prep_time],['Cook',r.cook_time]].forEach(([k,v])=>{ if(v){ const s=document.createElement('span'); s.innerHTML=k+' <b></b>'; s.querySelector('b').textContent=v; meta.appendChild(s);} });
+  if((r.categories||[]).length){ const s=document.createElement('span'); s.textContent=r.categories.join(' · '); meta.appendChild(s); }
+  box.appendChild(meta);
+
+  const stars=document.createElement('div'); stars.className='rec-stars';
+  const drawStars=()=>{ stars.innerHTML=''; for(let i=1;i<=5;i++){ const s=document.createElement('span'); s.textContent='★'; if(i<=(r.rating||0)) s.classList.add('on'); s.onclick=()=>{ recUpdate(r,{rating: r.rating===i?0:i}); drawStars(); }; stars.appendChild(s);} };
+  drawStars(); box.appendChild(stars);
+
+  const acts=document.createElement('div'); acts.className='rec-detail-actions';
+  const btn=(label,cls,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='rec-btn'+(cls?' '+cls:''); b.textContent=label; b.onclick=fn; acts.appendChild(b); return b; };
+  btn('+ Meal plan','primary',()=>openRecPlan(r));
+  btn('+ Shopping list','primary',()=>openRecShop(r));
+  const fav=btn(r.favorite?'♥ Favorite':'♡ Favorite', r.favorite?'on':'', ()=>{ recUpdate(r,{favorite:!r.favorite}); fav.textContent=r.favorite?'♥ Favorite':'♡ Favorite'; fav.classList.toggle('on',!!r.favorite); });
+  btn('Edit','',()=>openRecEdit(r));
+  btn('Delete','danger',()=>deleteRecipe(r));
+  box.appendChild(acts);
+
+  const ings=recParseIngredients(r.ingredients);
+  if(ings.length){
+    const h=document.createElement('div'); h.className='rec-h'; h.textContent='Ingredients'; box.appendChild(h);
+    const ul=document.createElement('ul'); ul.className='rec-ing';
+    ings.forEach(i=>{ const li=document.createElement('li'); li.textContent=i.text; if(i.header) li.className='hdr'; ul.appendChild(li); });
+    box.appendChild(ul);
+  }
+  const steps=String(r.directions||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(steps.length){
+    const h=document.createElement('div'); h.className='rec-h'; h.textContent='Directions'; box.appendChild(h);
+    const ol=document.createElement('ol'); ol.className='rec-dir';
+    steps.forEach(s=>{ const li=document.createElement('li'); li.textContent=s.replace(/^\d+[\.\)]\s*/,''); ol.appendChild(li); });
+    box.appendChild(ol);
+  }
+  [['Notes',r.notes],['Nutrition',r.nutrition]].forEach(([k,v])=>{
+    if(!v) return;
+    const h=document.createElement('div'); h.className='rec-h'; h.textContent=k; box.appendChild(h);
+    const p=document.createElement('div'); p.className='rec-notes'; p.textContent=v; box.appendChild(p);
+  });
+  if(r.source || r.source_url){
+    const h=document.createElement('div'); h.className='rec-h'; h.textContent='Source'; box.appendChild(h);
+    const p=document.createElement('div'); p.className='rec-src';
+    if(r.source_url && /^https?:\/\//i.test(r.source_url)){ const a=document.createElement('a'); a.href=r.source_url; a.target='_blank'; a.rel='noopener'; a.textContent=r.source||r.source_url; p.appendChild(a); }
+    else p.textContent=r.source||r.source_url;
+    box.appendChild(p);
+  }
+  document.getElementById('recDetailOverlay').classList.add('show');
+  document.getElementById('recDetailOverlay').scrollTop=0;
+
+  // full-size photo, loaded lazily
+  try{
+    const { data } = await sb.from('recipe_photos').select('data').eq('recipe_id', id).maybeSingle();
+    if(data && data.data && recOpenId===id){ hero.src=data.data; if(!hero.parentNode) box.insertBefore(hero, box.firstChild); }
+  }catch(_){}
+}
+function closeRecipe(){ recOpenId=null; document.getElementById('recDetailOverlay').classList.remove('show'); }
+
+async function recUpdate(r, patch){
+  Object.assign(r, patch);
+  const { error } = await sb.from('recipes').update(Object.assign({updated_at:new Date().toISOString()}, patch)).eq('id', r.id);
+  if(error){ showStorageError('Could not save recipe (' + error.message + ').'); return false; }
+  flashSaved(); renderRecipeGrid(); return true;
+}
+async function deleteRecipe(r){
+  if(!confirm('Delete "'+r.name+'"? This can\'t be undone.')) return;
+  const { error } = await sb.from('recipes').delete().eq('id', r.id);
+  if(error){ showStorageError('Could not delete recipe (' + error.message + ').'); return; }
+  recipes = recipes.filter(x=>x.id!==r.id);
+  closeRecipe(); renderRecipeChips(); renderRecipeGrid();
+}
+
+/* ---------- meals record access (safe: never overwrites on a failed read) ---------- */
+async function withMealsWeek(date, mutate){
+  const iso = isoDate(mondayOfWeek(date));
+  const key = 'meals-' + iso;
+  if(typeof mealsData!=='undefined' && mealsData && key===currentMealsKey){
+    mutate(mealsData); renderMeals(); saveMealsDebounced(); return true;
+  }
+  if(typeof dayMealsData!=='undefined' && dayMealsData && key===dayMealsKey){
+    mutate(dayMealsData); saveDayMealsDebounced(); renderDayMealsTableIfVisible(); return true;
+  }
+  const { data, error } = await sb.from('planner_data').select('value').eq('user_id', currentUser.id).eq('key', key).maybeSingle();
+  if(error) throw new Error('Could not load that week (' + error.message + ')');
+  const rec = (data && data.value) ? data.value : seedMeals(iso);
+  if(!rec.meals) rec.meals = defaultMeals().meals;
+  if(!Array.isArray(rec.shopping)) rec.shopping = [];
+  mutate(rec);
+  const ok = await sset(key, rec);
+  if(!ok) throw new Error('Save failed');
+  return true;
+}
+
+/* ---------- shopping helpers ---------- */
+const REC_DEPT_RULES = [
+  ['Frozen', /\bfrozen\b/i],
+  ['Fruit', /\b(lemon|lime|orange)s?\b.*\b(juice|zest|peel|rind)|\b(juice|zest|peel|rind)\b.*\b(lemon|lime|orange)|\blimejuice/i],
+  ['Pantry', /\b(vinegar|oil|flour|sugar|salt|powder|dried|spice|seasoning|paprika|cumin|chili flake|pepper flake|black pepper|cinnamon|nutmeg|sauce|broth|stock|bouillon|rice|pasta|noodle|spaghetti|penne|bean|canned|can of|chickpea|lentil|honey|syrup|extract|vanilla|baking|cornstarch|yeast|soy|mayo|mayonnaise|mustard|ketchup|sriracha|salsa|nut|almond|pecan|walnut|peanut|cashew|oat|quinoa|breadcrumb|panko|cocoa|chocolate|tomato paste|diced tomato|crushed tomato|coconut milk|sesame|seed|nori|wasabi|mirin|pickled|caper|olive|puree|raisin|dressing|worcestershire|macaroni|pesto|oregano|coriander|mix|bisquick|cooking spray|cinammon|seaweed|crust)(?:e?s)?\b/i],
+  ['Meat & Seafood', /\b(chicken|beef|pork|turkey|bacon|sausage|salmon|shrimp|prawn|fish|tuna|steak|ground meat|brisket|ham|lamb|crab|scallop|tilapia|cod|chorizo|prosciutto|pancetta|meatball|rib|tenderloin|sea bass|lobster|sashimi|filet|fillet|mignon|roast)(?:e?s)?\b/i],
+  ['Dairy', /\b(milk|cream|butter|cheese|yogurt|egg|sour cream|parmesan|mozzarella|feta|ricotta|cheddar|half[- ]and[- ]half|cottage|ghee)(?:e?s)?\b/i],
+  ['Bakery', /\b(bread|tortilla|bun|roll|pita|baguette|naan|croissant|bagel|english muffin|wrap)(?:e?s)?\b/i],
+  ['Drinks', /\b(wine|vodka|tequila|rum|brandy|bourbon|whiskey|champagne|prosecco|beer|soda|sparkling|cider|amaretto|liqueur|triple sec|grand marnier|juice)(?:e?s)?\b/i],
+  ['Vegetables', /tomato/i],
+  ['Fruit', SHOP_FRUIT_RE],
+  ['Vegetables', /\b(onion|garlic|pepper|jalape|lettuce|spinach|kale|carrot|celery|potato|broccoli|cilantro|parsley|basil|mint|ginger|mushroom|zucchini|cucumber|avocado|scallion|chive|green onion|shallot|cabbage|squash|corn|herb|asparagus|brussel|cauliflower|arugula|romaine|green bean|sweet potato|radish|leek|thyme|rosemary|dill|edamame|bok choy|sprout|pumpkin|sage|tomatillo)(?:e?s)?\b/i]
+];
+function recGuessDept(text){
+  // check the item name without leading quantities/units
+  for(const [d,re] of REC_DEPT_RULES){ if(re.test(text)) return d; }
+  return 'Other';
+}
+
+let recShopRecipe=null, recShopItems=[];
+function openRecShop(r, presetDate){
+  recShopRecipe=r;
+  recShopItems = recParseIngredients(r.ingredients).map(i=> i.header ? {header:true,text:i.text} : {text:i.text, on:!/^[\d\s\/.½¼¾⅓⅔-]*(cups?|tablespoons?|tbsp|teaspoons?|tsp)?\s*(cold |hot |warm |boiling |ice )?water\b/i.test(i.text), cat:recGuessDept(i.text)});
+  document.getElementById('recShopDate').value = presetDate || recLocalIso(new Date());
+  document.getElementById('recShopErr').textContent='';
+  const list=document.getElementById('recShopList'); list.innerHTML='';
+  if(!recShopItems.length){ list.innerHTML='<div class="rec-empty">This recipe has no ingredients listed.</div>'; }
+  recShopItems.forEach(it=>{
+    if(it.header){ const h=document.createElement('div'); h.className='rec-shop-hdr'; h.textContent=it.text; list.appendChild(h); return; }
+    const row=document.createElement('label'); row.className='rec-shop-item';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=it.on; cb.onchange=()=>{ it.on=cb.checked; };
+    const span=document.createElement('span'); span.textContent=it.text;
+    const sel=document.createElement('select'); sel.setAttribute('aria-label','Department');
+    SHOP_DEPTS.forEach(d=>{ const o=document.createElement('option'); o.value=d; o.textContent=d; if(d===it.cat) o.selected=true; sel.appendChild(o); });
+    sel.onchange=()=>{ it.cat=sel.value; };
+    row.append(cb,span,sel); list.appendChild(row);
+  });
+  document.getElementById('recShopOverlay').classList.add('show');
+}
+async function recAddItemsToShopping(date, items){
+  let added=0;
+  await withMealsWeek(date, rec=>{
+    rec.shopping = (rec.shopping||[]).map(it=> typeof it==='string' ? {text:it,done:false,cat:''} : it);
+    const have=new Set(rec.shopping.filter(x=>!x.done).map(x=>String(x.text||'').trim().toLowerCase()));
+    items.forEach(it=>{
+      const k=it.text.trim().toLowerCase();
+      if(have.has(k)) return;
+      rec.shopping.push({text:it.text, done:false, cat:it.cat||'Other'}); have.add(k); added++;
+    });
+  });
+  return added;
+}
+async function saveRecShop(){
+  const btn=document.getElementById('recShopSave'); const err=document.getElementById('recShopErr');
+  const v=document.getElementById('recShopDate').value; if(!v){ err.textContent='Pick a date.'; return; }
+  const items=recShopItems.filter(i=>!i.header && i.on);
+  if(!items.length){ err.textContent='Nothing selected.'; return; }
+  btn.disabled=true; btn.textContent='Adding…';
+  try{
+    const n = await recAddItemsToShopping(new Date(v+'T00:00:00'), items);
+    document.getElementById('recShopOverlay').classList.remove('show');
+    recToast(n+' item'+(n===1?'':'s')+' added to the shopping list for the week of '+fmtWeekOf(v)+'.');
+  }catch(e){ err.textContent=e.message||String(e); }
+  btn.disabled=false; btn.textContent='Add items';
+}
+
+/* ---------- meal plan ---------- */
+let recPlanRecipe=null;
+function openRecPlan(r){
+  recPlanRecipe=r;
+  document.getElementById('recPlanName').textContent=r.name;
+  document.getElementById('recPlanDate').value=recLocalIso(new Date());
+  document.getElementById('recPlanAlsoShop').checked=false;
+  document.getElementById('recPlanErr').textContent='';
+  document.getElementById('recPlanOverlay').classList.add('show');
+}
+async function saveRecPlan(){
+  const btn=document.getElementById('recPlanSave'); const err=document.getElementById('recPlanErr');
+  const v=document.getElementById('recPlanDate').value; if(!v){ err.textContent='Pick a day.'; return; }
+  const slot=document.getElementById('recPlanSlot').value;
+  const date=new Date(v+'T00:00:00');
+  const dayKey=shortDayKeyFor(date);
+  btn.disabled=true; btn.textContent='Adding…';
+  try{
+    await withMealsWeek(date, rec=>{
+      if(!rec.meals[dayKey]) rec.meals[dayKey]={breakfast:'',lunch:'',dinner:'',snacks:''};
+      const cur=(rec.meals[dayKey][slot]||'').trim();
+      rec.meals[dayKey][slot] = cur ? (cur.replace(/[,\s]+$/,'')+', '+recPlanRecipe.name) : recPlanRecipe.name;
+    });
+    document.getElementById('recPlanOverlay').classList.remove('show');
+    const dayName=date.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+    if(document.getElementById('recPlanAlsoShop').checked){
+      openRecShop(recPlanRecipe, v);
+    }else{
+      recToast(recPlanRecipe.name+' added to '+dayName+' '+slot+'.');
+    }
+  }catch(e){ err.textContent=e.message||String(e); }
+  btn.disabled=false; btn.textContent='Add';
+}
+function fmtWeekOf(v){ return mondayOfWeek(new Date(v+'T00:00:00')).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function recToast(msg){
+  let t=document.getElementById('recToast');
+  if(!t){ t=document.createElement('div'); t.id='recToast'; t.style.cssText='position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--plum);color:#fff;padding:11px 18px;border-radius:999px;font-size:13.5px;z-index:9000;box-shadow:var(--shadow-pop);max-width:90vw;text-align:center;transition:opacity .3s;'; document.body.appendChild(t); }
+  t.textContent=msg; t.style.opacity='1'; clearTimeout(t._h); t._h=setTimeout(()=>{ t.style.opacity='0'; },3200);
+}
+
+/* ---------- images ---------- */
+function recLoadImage(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
+function recResize(img, max, q){
+  const s=Math.min(1, max/Math.max(img.naturalWidth,img.naturalHeight));
+  const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*s); c.height=Math.round(img.naturalHeight*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function recPhotoVariants(src){
+  const img=await recLoadImage(src);
+  return { thumb: recResize(img,240,0.6), full: recResize(img,900,0.72) };
+}
+
+/* ---------- add / edit ---------- */
+const REC_FIELDS = {recFName:'name',recFServ:'servings',recFPrep:'prep_time',recFCook:'cook_time',recFIng:'ingredients',recFDir:'directions',recFNotes:'notes',recFNut:'nutrition',recFSrc:'source',recFUrl:'source_url'};
+function openRecEdit(r){
+  recEditingId = r ? r.id : null;
+  document.getElementById('recEditTitle').textContent = r ? 'Edit recipe' : 'New recipe';
+  Object.entries(REC_FIELDS).forEach(([id,f])=>{ document.getElementById(id).value = r ? (r[f]||'') : ''; });
+  document.getElementById('recFCats').value = r ? (r.categories||[]).join(', ') : (recFilterCat||'');
+  document.getElementById('recFPhoto').value='';
+  document.getElementById('recEditErr').textContent='';
+  document.getElementById('recEditOverlay').classList.add('show');
+  document.getElementById('recEditOverlay').scrollTop=0;
+}
+async function saveRecEdit(){
+  const err=document.getElementById('recEditErr'); const btn=document.getElementById('recEditSave');
+  const row={};
+  Object.entries(REC_FIELDS).forEach(([id,f])=>{ const v=document.getElementById(id).value.trim(); row[f]= v || null; });
+  if(!row.name){ err.textContent='Give it a name.'; return; }
+  row.categories = document.getElementById('recFCats').value.split(',').map(s=>s.trim()).filter(Boolean);
+  row.updated_at = new Date().toISOString();
+  btn.disabled=true; btn.textContent='Saving…'; err.textContent='';
+  try{
+    let photo=null;
+    const file=document.getElementById('recFPhoto').files[0];
+    if(file){
+      const url=URL.createObjectURL(file);
+      try{ photo=await recPhotoVariants(url); } finally { URL.revokeObjectURL(url); }
+      row.thumb=photo.thumb;
+    }
+    let saved;
+    if(recEditingId){
+      const { data, error } = await sb.from('recipes').update(row).eq('id', recEditingId).select(REC_COLS).single();
+      if(error) throw error; saved=data;
+      recipes = recipes.map(x=>x.id===saved.id?saved:x);
+    }else{
+      row.user_id=currentUser.id;
+      const { data, error } = await sb.from('recipes').insert(row).select(REC_COLS).single();
+      if(error) throw error; saved=data;
+      recipes.push(saved);
+    }
+    if(photo){
+      const { error } = await sb.from('recipe_photos').upsert({recipe_id:saved.id, user_id:currentUser.id, data:photo.full}, {onConflict:'recipe_id'});
+      if(error) console.error('photo save failed', error);
+    }
+    flashSaved();
+    document.getElementById('recEditOverlay').classList.remove('show');
+    renderRecipeChips(); renderRecipeGrid();
+    openRecipe(saved.id);
+  }catch(e){ err.textContent='Save failed: '+(e.message||e); }
+  btn.disabled=false; btn.textContent='Save recipe';
+}
+
+/* ---------- Paprika import (runs in the browser under your own login) ----------
+   A .paprikarecipes file is a zip of .paprikarecipe entries, each a gzipped
+   JSON recipe with its photo inline as base64. Re-running is safe: rows are
+   keyed on (user_id, paprika_uid) and existing ones are skipped. */
+let recJsZipPromise=null;
+function recLoadJsZip(){
+  if(window.JSZip) return Promise.resolve(window.JSZip);
+  if(!recJsZipPromise) recJsZipPromise=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload=()=>res(window.JSZip); s.onerror=()=>rej(new Error('Could not load the unzip library')); document.head.appendChild(s); });
+  return recJsZipPromise;
+}
+async function recGunzipJson(u8){
+  const ds=new DecompressionStream('gzip');
+  const txt=await new Response(new Blob([u8]).stream().pipeThrough(ds)).text();
+  return JSON.parse(txt);
+}
+async function importPaprika(file){
+  const status=document.getElementById('recImportStatus');
+  const say=(m)=>{ status.style.display='block'; status.textContent=m; };
+  try{
+    if(typeof DecompressionStream==='undefined') throw new Error('This browser can\'t unpack the file — try Chrome or an up-to-date Safari.');
+    say('Reading '+file.name+'…');
+    const JSZip=await recLoadJsZip();
+    const zip=await JSZip.loadAsync(file);
+    const entries=Object.values(zip.files).filter(f=>!f.dir && /\.paprikarecipe$/i.test(f.name));
+    if(!entries.length) throw new Error('No recipes found in that file. Export from Paprika using "Paprika Recipe Format".');
+    await loadRecipes();
+    const existing=new Set(recipes.map(r=>r.paprika_uid).filter(Boolean));
+    let done=0, added=0, skipped=0, failed=0;
+    const BATCH=8;
+    for(let i=0;i<entries.length;i+=BATCH){
+      const chunk=entries.slice(i,i+BATCH);
+      const rows=[], photos={};
+      for(const ent of chunk){
+        try{
+          const d=await recGunzipJson(await ent.async('uint8array'));
+          if(!d.uid || !d.name){ failed++; continue; }
+          if(existing.has(d.uid)){ skipped++; continue; }
+          let thumb=null;
+          if(d.photo_data){
+            try{ const v=await recPhotoVariants('data:image/jpeg;base64,'+d.photo_data); thumb=v.thumb; photos[d.uid]=v.full; }catch(_){}
+          }
+          rows.push({
+            user_id: currentUser.id, paprika_uid: d.uid, name: String(d.name).trim(),
+            ingredients: d.ingredients||null, directions: d.directions||null, notes: d.notes||null,
+            nutrition: d.nutritional_info||null, servings: d.servings||null, prep_time: d.prep_time||null,
+            cook_time: d.cook_time||null, source: d.source||null, source_url: d.source_url||null,
+            rating: parseInt(d.rating,10)||0, categories: Array.isArray(d.categories)?d.categories:[],
+            difficulty: d.difficulty||null, thumb,
+            created_at: d.created ? new Date(d.created.replace(' ','T')).toISOString() : new Date().toISOString()
+          });
+        }catch(e){ console.error('import entry failed', ent.name, e); failed++; }
+      }
+      if(rows.length){
+        const { data, error } = await sb.from('recipes').upsert(rows, {onConflict:'user_id,paprika_uid', ignoreDuplicates:true}).select('id,paprika_uid');
+        if(error) throw error;
+        const ph=(data||[]).filter(r=>photos[r.paprika_uid]).map(r=>({recipe_id:r.id, user_id:currentUser.id, data:photos[r.paprika_uid]}));
+        if(ph.length){
+          const { error:pe } = await sb.from('recipe_photos').upsert(ph, {onConflict:'recipe_id', ignoreDuplicates:true});
+          if(pe) console.error('photo batch failed', pe);
+        }
+        added += (data||[]).length;
+        rows.forEach(r=>existing.add(r.paprika_uid));
+      }
+      done += chunk.length;
+      say('Importing… '+done+' of '+entries.length);
+    }
+    await loadRecipes(true);
+    renderRecipeChips(); renderRecipeGrid();
+    say('Import done: '+added+' added'+(skipped?', '+skipped+' already here':'')+(failed?', '+failed+' couldn\'t be read':'')+'. You now have '+recipes.length+' recipes.');
+  }catch(e){
+    console.error('importPaprika', e);
+    say('Import stopped: '+(e.message||e)+' Anything already imported is saved — run it again to pick up the rest.');
+  }
+}
+
+function initRecipes(){
+  const tab=document.querySelector('.tab-btn[data-view="recipes"]');
+  if(tab) tab.addEventListener('click', showRecipesView);
+  document.getElementById('recSearch').addEventListener('input', debounce(renderRecipeGrid,150));
+  document.getElementById('recSort').onchange=renderRecipeGrid;
+  document.getElementById('recFavBtn').onclick=()=>{ recFavOnly=!recFavOnly; document.getElementById('recFavBtn').classList.toggle('on',recFavOnly); renderRecipeGrid(); };
+  document.getElementById('recNewBtn').onclick=()=>openRecEdit(null);
+  document.getElementById('recImportFile').onchange=(e)=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPaprika(f); };
+  document.getElementById('recDetailClose').onclick=closeRecipe;
+  document.getElementById('recEditClose').onclick=()=>document.getElementById('recEditOverlay').classList.remove('show');
+  document.getElementById('recEditCancel').onclick=()=>document.getElementById('recEditOverlay').classList.remove('show');
+  document.getElementById('recEditSave').onclick=saveRecEdit;
+  document.getElementById('recPlanCancel').onclick=()=>document.getElementById('recPlanOverlay').classList.remove('show');
+  document.getElementById('recPlanSave').onclick=saveRecPlan;
+  document.getElementById('recShopCancel').onclick=()=>document.getElementById('recShopOverlay').classList.remove('show');
+  document.getElementById('recShopSave').onclick=saveRecShop;
+}
+
 </script>
 </body>
 </html>
