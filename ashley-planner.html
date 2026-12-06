@@ -1388,6 +1388,8 @@
   .subtab{flex:1;border:none;background:transparent;border-radius:999px;font-family:inherit;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding:10px 6px;cursor:pointer;}
   .subtab:hover:not(.active){color:var(--accent-ink);background:var(--accent-soft);}
   .subtab.active{background:var(--grad-accent);color:var(--accent-ink);box-shadow:0 6px 18px rgba(80,170,210,.30);}
+  .subtab{white-space:nowrap;}
+  @media(max-width:640px){.subtab{font-size:10.5px;letter-spacing:.02em;padding:10px 4px;}}
   .sub-panel{display:none;}
   .sub-panel.active{display:block;}
 
@@ -1758,15 +1760,6 @@
         </div>
       </div>
       <button class="nav-arrow" id="dayNext">›</button>
-    </div>
-
-    <!-- MEDS & MORNING VITALS (Ashley-only) -->
-    <div class="card role-ashley-only" id="medsCard">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">Meds &amp; Morning Vitals</div>
-        <span class="meds-protocol-badge" id="medsProtocolBadge" style="display:none;"></span>
-      </div>
-      <div id="medsBody"><div class="empty-hint">Loading…</div></div>
     </div>
 
     <!-- Weekday template -->
@@ -2314,6 +2307,14 @@
         </div>
         <button class="nav-arrow" id="bodyNext">›</button>
       </div>
+      <!-- MEDS & MORNING VITALS (Ashley-only) -->
+    <div class="card role-ashley-only" id="medsCard" style="display:none;">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Meds &amp; Morning Vitals</div>
+        <span class="meds-protocol-badge" id="medsProtocolBadge" style="display:none;"></span>
+      </div>
+      <div id="medsBody"><div class="empty-hint">Loading…</div></div>
+    </div>
       <div id="bodyContent"></div>
     <!-- HEALTH THIS WEEK -->
     <div class="card role-ashley-only" id="healthWeekCard" style="display:none;">
@@ -4059,7 +4060,6 @@ function renderDay(){
   document.getElementById('todayMealsCard').style.display = weekend ? 'none' : 'block';
 
   if(weekend){ renderWeekendDay(); } else { renderWeekdayDay(); }
-  renderMedsCard();
 }
 
 /* Formats "HH:MM" (24hr, as returned by the sync) into a compact 12hr label,
@@ -5556,12 +5556,12 @@ let medsRec = null, medsIso = null;
 const _saveMedsDeb = debounce((iso,rec)=>{ sset('meds-'+iso, rec); }, 400);
 function saveMedsDebounced(){ if(medsIso && medsRec) _saveMedsDeb(medsIso, JSON.parse(JSON.stringify(medsRec))); }
 
-async function renderMedsCard(){
+async function renderMedsCard(d){
+  // Lives in Health → My body → Day; follows that tab's date.
   const card = document.getElementById('medsCard');
   if(!card) return;
   if(currentRole==='david'){ card.style.display='none'; return; }
-  card.style.display='block';
-  const iso = isoDate(selectedDate);
+  const iso = isoDate(stripTime(d || bodyAnchor));
   medsIso = iso;
   if(!medsConfigLoaded) await loadMedsConfig();
   const rec = (await sget('meds-'+iso)) || {};
@@ -6902,6 +6902,8 @@ async function renderBody(){
   const box=document.getElementById('bodyContent');
   const seq=++bodyLoadSeq;
   box.innerHTML='<div class="card"><div class="empty-hint">Loading…</div></div>';
+  const mc=document.getElementById('medsCard');
+  if(mc){ mc.style.display = bodyMode==='day' ? '' : 'none'; if(bodyMode==='day') renderMedsCard(bodyAnchor); }
   const hw=document.getElementById('healthWeekCard');
   if(hw){ hw.style.display = bodyMode==='week' ? '' : 'none'; if(bodyMode==='week') renderHealthWeek(mondayOfWeek(bodyAnchor)); }
   if(bodyMode==='day') await renderBodyDay(box, seq); else await renderBodyStats(box, seq);
