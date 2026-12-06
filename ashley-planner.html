@@ -3311,6 +3311,10 @@ function isoToDayKeyInCurrentWeek(iso){
 }
 
 function isWeekendDate(d){ const dow=d.getDay(); return dow===0 || dow===6; }
+// Saturdays and Sundays use the same full Day layout as weekdays (the trimmed
+// weekend template is switched off). Flip to true to bring it back.
+const USE_WEEKEND_TEMPLATE = false;
+function usesWeekendTemplate(d){ return USE_WEEKEND_TEMPLATE && isWeekendDate(d); }
 
 /* ---------------- Default (blank) data ---------------- */
 function defaultDay(){
@@ -3821,7 +3825,7 @@ async function loadDay(){
   // usable while these load; each just repaints its own section once it resolves.
   // David always uses the weekday template (see renderDay), so the guard here
   // has to match that, not the raw day-of-week.
-  const usingWeekdayTemplate = (currentRole === 'david') || !isWeekendDate(selectedDate);
+  const usingWeekdayTemplate = (currentRole === 'david') || !usesWeekendTemplate(selectedDate);
   if(usingWeekdayTemplate){
     if(currentRole !== 'david'){
       autoSyncCalendar(iso); // "Today's Shape" is Ashley-only — no need to fetch it for David
@@ -3856,7 +3860,7 @@ async function autoSyncHubspot(iso){
     dayData.hubspotTasks = tasks;
     saveDayDebounced();
   }
-  const weekend = (currentRole !== 'david') && isWeekendDate(selectedDate);
+  const weekend = (currentRole !== 'david') && usesWeekendTemplate(selectedDate);
   if(weekend){ renderFewThingsList(); } else { renderHubspotTasksList(); }
 }
 async function loadWeek(){
@@ -4063,7 +4067,7 @@ function renderDay(){
   // David's Day view has no weekend/weekday split (per scope) — always use
   // the (trimmed via CSS) weekday template for him, regardless of the
   // actual day of the week.
-  const weekend = (currentRole !== 'david') && isWeekendDate(selectedDate);
+  const weekend = (currentRole !== 'david') && usesWeekendTemplate(selectedDate);
   document.getElementById('weekdayCard').style.display = weekend ? 'none' : 'block';
   document.getElementById('weekendCard').style.display = weekend ? 'block' : 'none';
   // These two were split out of weekdayCard into their own collapsible
