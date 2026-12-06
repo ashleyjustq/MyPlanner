@@ -884,7 +884,12 @@
     --shadow-pop:0 24px 70px rgba(50,40,70,.22);
     --grad-accent:linear-gradient(135deg,#D6F2FB 0%,#A9DDF1 100%);
   }
-  html{background:var(--canvas);}
+  html{background:var(--canvas);min-height:100%;}
+  /* iPhone home-screen app: if the page is shorter than the screen, iOS
+     anchors position:fixed;bottom:0 to the end of the content, so the bottom
+     nav floats up on short screens. Always fill at least the full screen. */
+  body{min-height:100vh;min-height:100lvh;}
+  .app{min-height:100vh;min-height:100lvh;}
   body{
     font-family:'Noto Sans', -apple-system, sans-serif;
     background:var(--canvas);
@@ -1475,6 +1480,10 @@
     #weekTasksBody td.week-task-cell.day-collapsed .wknd-count{display:none !important;}
     #weekTasksBody td.week-task-cell.day-collapsed{padding-bottom:0 !important;}
     #weekTasksBody td.week-task-cell.day-collapsed::before{margin-bottom:0 !important;}
+  }
+  @media(max-width:640px){
+    #tasksListPanel .my-tasks-table th:nth-child(3),#tasksListPanel .my-tasks-table td:nth-child(3),
+    #tasksListPanel .my-tasks-table th:nth-child(4),#tasksListPanel .my-tasks-table td:nth-child(4){display:none;}
   }
 </style>
 </head>
