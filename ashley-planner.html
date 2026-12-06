@@ -1454,9 +1454,19 @@
   .kid-task{display:flex;align-items:center;gap:10px;padding:6px 0;}
   .kid-text{flex:1;font-size:14.5px;} .kid-text.done{text-decoration:line-through;color:var(--muted);}
   .kid-due{font-size:12px;color:var(--muted);background:var(--sky-soft);border-radius:999px;padding:2px 8px;} .kid-due.late{color:#D9534F;background:#FCE8E8;}
-  .kid-add{display:grid;grid-template-columns:1fr 150px auto;gap:8px;margin-top:8px;}
-  #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:1fr auto;}
-  @media(max-width:640px){.kid-add{grid-template-columns:1fr auto;} .kid-add input[type=date]{grid-column:1 / -1;grid-row:2;}}
+  .kid-add{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;margin-top:8px;align-items:stretch;}
+  .kid-add > *{min-width:0;box-sizing:border-box;}
+  #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:minmax(0,1fr) auto;}
+  /* Due date: a labeled pill; the real date input sits invisibly on top so the native picker opens on tap */
+  .kid-due-field{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:999px;padding:0 14px;background:#fff;font-size:14px;color:var(--muted);min-height:42px;overflow:hidden;cursor:pointer;}
+  .kid-due-field > span:first-child{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+  .kid-due-field.has .kid-due-txt{color:var(--ink);font-weight:600;}
+  .kid-due-field input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none;}
+  @media(max-width:640px){
+    .kid-add{grid-template-columns:minmax(0,1fr) auto;}
+    .kid-add input.push-field-input{grid-column:1 / -1;}
+    .card > .kid-add:last-child input.push-field-input{grid-column:auto;}
+  }
   .kid-done summary{font-size:12.5px;color:var(--muted);cursor:pointer;margin-top:8px;}
   @media(max-width:640px){
     #weekTasksBody td.week-task-cell[data-day]{cursor:pointer;}
@@ -7326,11 +7336,16 @@ function renderKids(){
     // add
     const add=document.createElement('div'); add.className='kid-add';
     const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder='Assign something to '+p.name+'…';
-    const due=document.createElement('input'); due.className='push-field-input'; due.type='date';
+    const dueWrap=document.createElement('label'); dueWrap.className='kid-due-field';
+    const dueLbl=document.createElement('span'); dueLbl.textContent='Due';
+    const due=document.createElement('input'); due.type='date'; due.setAttribute('aria-label','Due date (optional)');
+    const dueTxt=document.createElement('span'); dueTxt.className='kid-due-txt'; dueTxt.textContent='Optional';
+    due.onchange=()=>{ dueTxt.textContent = due.value ? new Date(due.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Optional'; dueWrap.classList.toggle('has', !!due.value); };
+    dueWrap.append(dueLbl, dueTxt, due);
     const btn=document.createElement('button'); btn.className='rec-btn primary'; btn.type='button'; btn.textContent='Add';
     const doAdd=()=>{ const v=inp.value.trim(); if(!v) return; p.tasks.push({id:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), text:v, due:due.value||'', done:false, created:todayIso}); saveKids(); renderKids(); };
     btn.onclick=doAdd; inp.onkeydown=e=>{ if(e.key==='Enter') doAdd(); };
-    add.append(inp,due,btn); card.appendChild(add);
+    add.append(inp,dueWrap,btn); card.appendChild(add);
     // recently done
     const recent=p.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,10);
     if(recent.length){
