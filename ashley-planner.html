@@ -2128,19 +2128,38 @@
   <div class="app-section" id="sec-tasks">
     <div class="sec-title">Tasks</div>
     <div class="subtabs" data-for="tasks">
-      <button class="subtab active" data-sub="week" type="button">This week</button>
-      <button class="subtab" data-sub="log" type="button">Log</button>
+      <button class="subtab active" data-sub="mine" type="button">My tasks</button>
       <button class="subtab role-ashley-only" data-sub="deleg" type="button">Delegated</button>
     </div>
-    <div class="sub-panel active" data-panel="week">
-      <div class="navbar">
-        <button class="nav-arrow" id="tasksWeekPrev">‹</button>
-        <div class="navbar-center">
-          <div id="tasksWeekLabel">—</div>
-          <button class="jump-btn" id="tasksJumpThisWeek">Jump to this week</button>
-        </div>
-        <button class="nav-arrow" id="tasksWeekNext">›</button>
+    <div class="sub-panel active" data-panel="mine">
+      <div class="subtabs subtabs-mini" id="tasksModeTabs">
+        <button class="subtab active" data-mode="day" type="button">Day</button>
+        <button class="subtab" data-mode="week" type="button">Week</button>
+        <button class="subtab" data-mode="month" type="button">Month</button>
+        <button class="subtab" data-mode="quarter" type="button">Quarter</button>
       </div>
+      <div class="navbar">
+        <button class="nav-arrow" id="tasksPrev">‹</button>
+        <div class="navbar-center">
+          <div id="tasksNavLabel">—</div>
+          <button class="jump-btn" id="tasksJump">Jump to today</button>
+        </div>
+        <button class="nav-arrow" id="tasksNext">›</button>
+      </div>
+      <div id="tasksListPanel" class="card">
+        <div class="card-title-row">
+          <div class="card-title" style="font-size:19px;" id="tasksListTitle">Tasks</div>
+          <div class="field-inline" id="tasksListMeta"></div>
+        </div>
+        <div class="push-modal-error" id="tasksListErr"></div>
+        <div class="my-tasks-table-wrap">
+          <table class="my-tasks-table">
+            <thead><tr><th></th><th>Task</th><th>Status</th><th>Project</th><th>Due</th></tr></thead>
+            <tbody id="tasksListBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="tasksWeekPanel">
     <!-- TASK PLANNER -->
     <div class="card">
       <div class="card-title-row">
@@ -2163,13 +2182,12 @@
     </div>
 
 
-    </div>
-    <div class="sub-panel" data-panel="log">
+      </div>
+      <div id="tasksQuarterPanel">
     <!-- MY TASKS -->
     <div class="card">
       <div class="card-title-row">
         <div class="card-title" style="font-size:19px;">My Tasks</div>
-        <div class="field-inline" id="tasksLogQuarter"></div>
       </div>
       <div class="view-as-row role-ashley-only">
         <button class="view-as-david-btn" id="viewDavidTasksTableBtn">View David's Tasks</button>
@@ -2185,6 +2203,7 @@
       </div>
       <div class="my-tasks-pagination" id="myTasksPagination"></div>
     </div>
+      </div>
     </div>
     <div class="sub-panel role-ashley-only" data-panel="deleg">
       <div class="card">
@@ -4812,7 +4831,7 @@ function renderWeek(){
   document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
   document.getElementById('mealsWeekOfLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
-  document.getElementById('tasksWeekLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
+  if(typeof tasksMode!=='undefined' && tasksMode==='week'){ const tl=document.getElementById('tasksNavLabel'); if(tl) tl.textContent='Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd); }
 
   const dayNames=[['mon','MON'],['tue','TUE'],['wed','WED'],['thu','THU'],['fri','FRI'],['sat','SAT'],['sun','SUN']];
   const grid=document.getElementById('weekDaysGrid'); grid.innerHTML='';
@@ -6780,7 +6799,7 @@ function applyMealsNav(){
   document.getElementById('mealsWeekPanel').style.display = mealsMode==='week' ? '' : 'none';
   document.querySelectorAll('#mealsModeTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.mode===mealsMode));
 }
-let currentSection='calendar', currentSubs={meals:'plan', meds:'body', tasks:'week'};
+let currentSection='calendar', currentSubs={meals:'plan', meds:'body', tasks:'mine'};
 function showSection(sec, sub){
   if(!document.getElementById('sec-'+sec)) sec='calendar';
   currentSection=sec;
@@ -6797,8 +6816,7 @@ async function showSub(sec, sub){
   root.querySelectorAll('.subtabs[data-for] .subtab').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
   root.querySelectorAll('.sub-panel').forEach(p=>p.classList.toggle('active', p.dataset.panel===sub));
   if(sec==='tasks'){
-    if(sub==='week' && !weekData) await loadWeek();
-    if(sub==='log'){ const q=calendarQuarterOf(quarterViewDate); document.getElementById('tasksLogQuarter').textContent='Q'+q.qNum+' '+q.year; renderMyTasksTable(); }
+    if(sub==='mine') renderTasksMode();
     if(sub==='deleg') showDelegated();
     return;
   }
@@ -7319,10 +7337,72 @@ async function showDelegated(){
   renderKids();
   if(delegDavid===null || delegDavid.length===0) loadDelegDavid(); else renderDelegDavid();
 }
+
+/* ---- My tasks: Day / Week / Month / Quarter ----
+   Week = Task Planner grid (shares weekViewDate with the Calendar).
+   Quarter = the My Tasks log (shares quarterViewDate).
+   Day / Month = HubSpot tasks due in that range, pulled from the same
+   quarter list the log uses (cached per calendar quarter). */
+let tasksMode='day', tasksAnchor=stripTime(new Date()), tasksQCache={}, tasksSeq=0;
+function tasksQuarterKeyFor(d){ const q=Math.floor(d.getMonth()/3); return d.getFullYear()+'-'+q; }
+async function tasksQuarterList(d, force){
+  const k=tasksQuarterKeyFor(d);
+  if(tasksQCache[k] && !force) return tasksQCache[k];
+  const q=Math.floor(d.getMonth()/3);
+  const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'listAll', quarterStart: isoDate(new Date(d.getFullYear(),q*3,1)), quarterEnd: isoDate(new Date(d.getFullYear(),q*3+3,0)) } });
+  if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
+  tasksQCache[k]=data; return data;
+}
+function tasksStep(dir){
+  if(tasksMode==='week'){ if(dir===0){ weekViewDate=mondayOfWeek(TODAY); loadWeek(); } else changeWeek(dir); return; }
+  if(tasksMode==='quarter'){ if(dir===0){ quarterViewDate=stripTime(TODAY); loadQuarterTab().then(renderTasksMode); } else changeQuarter(dir).then(renderTasksMode); return; }
+  const a=new Date(tasksAnchor);
+  if(dir===0) a.setTime(stripTime(new Date()).getTime());
+  else if(tasksMode==='day') a.setDate(a.getDate()+dir);
+  else { a.setDate(1); a.setMonth(a.getMonth()+dir); }
+  tasksAnchor=stripTime(a); renderTasksMode();
+}
+async function renderTasksMode(){
+  document.querySelectorAll('#tasksModeTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.mode===tasksMode));
+  const jump=document.getElementById('tasksJump');
+  jump.textContent = tasksMode==='day' ? 'Jump to today' : 'Jump to this '+tasksMode;
+  document.getElementById('tasksListPanel').style.display = (tasksMode==='day'||tasksMode==='month') ? '' : 'none';
+  document.getElementById('tasksWeekPanel').style.display = tasksMode==='week' ? '' : 'none';
+  document.getElementById('tasksQuarterPanel').style.display = tasksMode==='quarter' ? '' : 'none';
+  const lbl=document.getElementById('tasksNavLabel');
+  if(tasksMode==='week'){
+    if(!weekData) await loadWeek();
+    const e=new Date(weekViewDate); e.setDate(e.getDate()+6);
+    lbl.textContent='Week of '+fmtShort(weekViewDate)+' – '+fmtShort(e); return;
+  }
+  if(tasksMode==='quarter'){
+    const q=calendarQuarterOf(quarterViewDate); lbl.textContent='Q'+q.qNum+' '+q.year;
+    renderMyTasksTable(); return;
+  }
+  // day / month
+  const seq=++tasksSeq;
+  const a=tasksAnchor;
+  let from, to;
+  if(tasksMode==='day'){ from=to=isoDate(a); lbl.textContent=a.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}); document.getElementById('tasksListTitle').textContent = from===isoDate(stripTime(new Date())) ? "Today's tasks" : 'Tasks'; }
+  else { from=isoDate(new Date(a.getFullYear(),a.getMonth(),1)); to=isoDate(new Date(a.getFullYear(),a.getMonth()+1,0)); lbl.textContent=a.toLocaleDateString('en-US',{month:'long',year:'numeric'}); document.getElementById('tasksListTitle').textContent='Tasks this month'; }
+  const body=document.getElementById('tasksListBody'), meta=document.getElementById('tasksListMeta'), err=document.getElementById('tasksListErr');
+  body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Loading…</td></tr>'; meta.textContent=''; err.textContent='';
+  let all;
+  try{ all=await tasksQuarterList(a); }catch(e){ if(seq!==tasksSeq) return; body.innerHTML=''; err.textContent='Couldn\'t load tasks: '+(e.message||e); return; }
+  if(seq!==tasksSeq) return;
+  const list=all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to)
+    .sort((x,y)=>(taskIsDone(x)?1:0)-(taskIsDone(y)?1:0) || (x.dueIso||'').localeCompare(y.dueIso||''));
+  const done=list.filter(taskIsDone).length;
+  meta.textContent = list.length ? (list.length-done)+' open · '+done+' done' : '';
+  body.innerHTML='';
+  if(!list.length){ body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">No tasks due.</td></tr>'; return; }
+  list.forEach(t=>body.appendChild(buildMyTaskRow(t, all, null, renderTasksMode)));
+}
 function initTasksSection(){
-  document.getElementById('tasksWeekPrev').onclick=()=>changeWeek(-1);
-  document.getElementById('tasksWeekNext').onclick=()=>changeWeek(1);
-  document.getElementById('tasksJumpThisWeek').onclick=()=>{ weekViewDate=mondayOfWeek(TODAY); loadWeek(); };
+  document.querySelectorAll('#tasksModeTabs .subtab').forEach(b=>b.addEventListener('click',()=>{ tasksMode=b.dataset.mode; renderTasksMode(); }));
+  document.getElementById('tasksPrev').onclick=()=>tasksStep(-1);
+  document.getElementById('tasksNext').onclick=()=>tasksStep(1);
+  document.getElementById('tasksJump').onclick=()=>tasksStep(0);
   document.querySelectorAll('#delegFilter .subtab').forEach(b=>b.addEventListener('click',()=>{ delegFilter=b.dataset.f; delegShowAll=false; renderDelegDavid(); }));
   document.getElementById('delegDavidRefresh').onclick=loadDelegDavid;
   document.getElementById('kidsAddPersonBtn').onclick=()=>{
