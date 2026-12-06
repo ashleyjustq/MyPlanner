@@ -1656,6 +1656,7 @@
     <input type="file" id="importFile" accept="application/json" style="display:none;">
     <div class="drawer-divider"></div>
     <button class="drawer-item" id="plansBtn">★ Plans</button>
+    <button class="drawer-item role-ashley-only" id="recipesBtn">🍳 Recipes</button>
     <button class="drawer-item role-ashley-only" id="medsEditBtn">💊 Medications</button>
     <button class="drawer-item role-ashley-only" id="doctorViewBtn">🩺 Doctor view</button>
     <div class="drawer-divider"></div>
@@ -1685,7 +1686,6 @@
     <button class="tab-btn" data-view="week">Week</button>
     <button class="tab-btn" data-view="month">Month</button>
     <button class="tab-btn" data-view="quarter">Quarter</button>
-    <button class="tab-btn role-ashley-only" data-view="recipes">Recipes</button>
   </div>
 
   <!-- ============ DAY VIEW ============ -->
@@ -6502,9 +6502,18 @@ async function importPaprika(file){
   }
 }
 
+/* Recipes lives in the hamburger menu, not the tab bar: opening it swaps in
+   the recipes view and clears the active tab; tapping any tab returns to it. */
+function openRecipesFromMenu(){
+  closeDrawer();
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-recipes').classList.add('active');
+  window.scrollTo({top:0});
+  showRecipesView();
+}
 function initRecipes(){
-  const tab=document.querySelector('.tab-btn[data-view="recipes"]');
-  if(tab) tab.addEventListener('click', showRecipesView);
+  document.getElementById('recipesBtn').onclick=openRecipesFromMenu;
   document.getElementById('recSearch').addEventListener('input', debounce(renderRecipeGrid,150));
   document.getElementById('recSort').onchange=renderRecipeGrid;
   document.getElementById('recFavBtn').onclick=()=>{ recFavOnly=!recFavOnly; document.getElementById('recFavBtn').classList.toggle('on',recFavOnly); renderRecipeGrid(); };
