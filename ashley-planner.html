@@ -884,7 +884,7 @@
     --shadow-pop:0 24px 70px rgba(50,40,70,.22);
     --grad-accent:linear-gradient(135deg,#D6F2FB 0%,#A9DDF1 100%);
   }
-  html{background:var(--canvas);min-height:100%;}
+  html{background:var(--canvas);min-height:100%;min-height:-webkit-fill-available;}
   /* iPhone home-screen app: if the page is shorter than the screen, iOS
      anchors position:fixed;bottom:0 to the end of the content, so the bottom
      nav floats up on short screens. Always fill at least the full screen. */
@@ -1485,6 +1485,9 @@
     #tasksListPanel .my-tasks-table th:nth-child(3),#tasksListPanel .my-tasks-table td:nth-child(3),
     #tasksListPanel .my-tasks-table th:nth-child(4),#tasksListPanel .my-tasks-table td:nth-child(4){display:none;}
   }
+  #tasksListPanel > .card-title-row{flex-wrap:nowrap;align-items:flex-start;padding-right:36px;}
+  #tasksListMeta{display:flex !important;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;margin-left:auto;}
+  #tasksListMeta .tasks-hours{font-size:12px;color:var(--accent-ink);font-weight:600;margin-top:2px;}
 </style>
 </head>
 <body>
@@ -7454,6 +7457,15 @@ async function renderTasksMode(){
     .sort((x,y)=>(taskIsDone(x)?1:0)-(taskIsDone(y)?1:0) || (x.dueIso||'').localeCompare(y.dueIso||''));
   const done=list.filter(taskIsDone).length;
   meta.textContent = list.length ? (list.length-done)+' open · '+done+' done' : '';
+  // Day view: estimated hours under the counts (same estimates as the Week planner)
+  if(tasksMode==='day' && list.length){
+    const hrs=f=>list.filter(f).reduce((n,t)=>n+(parseFloat(t.estimatedTime)||0),0);
+    const fmtH=h=>{ const r=Math.round(h*100)/100; return r+' '+(r===1?'hr':'hrs'); };
+    const hd=hrs(taskIsDone), ho=hrs(t=>!taskIsDone(t));
+    const line=document.createElement('div'); line.className='tasks-hours';
+    line.textContent = (hd||ho) ? fmtH(hd)+' done · '+fmtH(ho)+' open' : 'no time estimates';
+    meta.appendChild(line);
+  }
   body.innerHTML='';
   if(!list.length){ body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">No tasks due.</td></tr>'; return; }
   list.forEach(t=>body.appendChild(buildMyTaskRow(t, all, null, renderTasksMode)));
