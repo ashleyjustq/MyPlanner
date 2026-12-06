@@ -1488,8 +1488,10 @@
   #tasksListPanel > .card-title-row{flex-wrap:nowrap;align-items:flex-start;padding-right:36px;}
   #tasksListMeta{display:flex !important;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;margin-left:auto;}
   #tasksListMeta .tasks-hours{font-size:12px;color:var(--accent-ink);font-weight:600;margin-top:2px;}
-  .rep-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
-  @media(max-width:640px){.rep-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .rep-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+  @media(max-width:640px){.rep-kpis{grid-template-columns:repeat(2,minmax(0,1fr));} .rep-kpi:last-child{grid-column:1 / -1;}}
+  .rep-row{display:flex;flex-direction:column;} .rep-row .rep-name{order:0;}
+  .rep-v{min-width:150px !important;}
   .rep-kpi{background:var(--lav);border-radius:16px;padding:12px 14px;}
   .rep-kpi-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);}
   .rep-kpi-val{font-size:24px;font-weight:700;color:var(--ink);margin:4px 0 2px;}
@@ -7482,7 +7484,7 @@ async function renderTasksMode(){
   const list=all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to)
     .sort((x,y)=>(taskIsDone(x)?1:0)-(taskIsDone(y)?1:0) || (x.dueIso||'').localeCompare(y.dueIso||''));
   const done=list.filter(taskIsDone).length;
-  meta.textContent = list.length ? (list.length-done)+' open · '+done+' done' : '';
+  meta.textContent = list.length ? done+' done · '+(list.length-done)+' open' : '';
   // Day view: estimated hours under the counts (same estimates as the Week planner)
   if(tasksMode==='day' && list.length){
     const hrs=f=>list.filter(f).reduce((n,t)=>n+(parseFloat(t.estimatedTime)||0),0);
@@ -7506,9 +7508,10 @@ function tasksStats(list){
   const done=list.filter(taskIsDone), open=list.filter(t=>!taskIsDone(t));
   const withEst=list.filter(t=>est(t)>0);
   const hours=list.reduce((n,t)=>n+est(t),0);
+  const hoursDone=done.reduce((n,t)=>n+est(t),0), hoursOpen=open.reduce((n,t)=>n+est(t),0);
   const by={};
-  list.forEach(t=>{ const k=tasksClientLabel(t.projectClient); (by[k]=by[k]||{hours:0,tasks:0,done:0}); by[k].hours+=est(t); by[k].tasks++; if(taskIsDone(t)) by[k].done++; });
-  return {total:list.length, done:done.length, open:open.length, hours, avg: withEst.length ? hours/withEst.length : null, by};
+  list.forEach(t=>{ const k=tasksClientLabel(t.projectClient); (by[k]=by[k]||{hours:0,tasks:0,done:0,hDone:0}); by[k].hours+=est(t); by[k].tasks++; if(taskIsDone(t)){ by[k].done++; by[k].hDone+=est(t); } });
+  return {total:list.length, done:done.length, open:open.length, hours, hoursDone, hoursOpen, avg: withEst.length ? hours/withEst.length : null, by};
 }
 async function tasksListBetween(fromIso, toIso){
   // gather the calendar quarters the range touches
@@ -7563,25 +7566,26 @@ async function renderTasksReport(){
     t.querySelector('.rep-kpi-label').textContent=label; t.querySelector('.rep-kpi-val').textContent=val;
     tiles.appendChild(t);
   };
-  tile('Completed', S.done, S.done, P.done, '', 'up');
-  tile('Still open', S.open, S.open, P.open, '', 'down');
-  tile('Hours (est.)', r1(S.hours)+' h', S.hours, P.hours, 'h', 'neutral');
+  tile('Tasks done', S.done, S.done, P.done, '', 'up');
+  tile('Tasks open', S.open, S.open, P.open, '', 'down');
+  tile('Hours done', r1(S.hoursDone)+' h', S.hoursDone, P.hoursDone, 'h', 'neutral');
+  tile('Hours open', r1(S.hoursOpen)+' h', S.hoursOpen, P.hoursOpen, 'h', 'neutral');
   tile('Avg task', S.avg==null?'—':r1(S.avg)+' h', S.avg, P.avg, 'h', 'neutral');
   panel.appendChild(kp);
   // by-client bars
   const bc=document.createElement('div'); bc.className='card';
-  bc.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">By client</div><div class="rep-legend"><span class="lg-h"></span>Hours <span class="lg-t"></span>Tasks</div></div><div class="rep-bars"></div>';
+  bc.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">By client</div><div class="rep-legend"><span class="lg-t" style="margin-left:0"></span>Tasks <span class="lg-h" style="margin-left:8px"></span>Hours</div></div><div class="rep-bars"></div>';
   const bars=bc.querySelector('.rep-bars');
   const rows=Object.entries(S.by).sort((a,b)=>b[1].hours-a[1].hours || b[1].tasks-a[1].tasks);
   if(!rows.length){ bars.innerHTML='<div class="empty-hint">No tasks due in this period.</div>'; }
   const maxH=Math.max(1,...rows.map(r=>r[1].hours)), maxT=Math.max(1,...rows.map(r=>r[1].tasks));
   rows.forEach(([name,v])=>{
     const r=document.createElement('div'); r.className='rep-row';
-    r.innerHTML='<div class="rep-name"></div><div class="rep-track"><div class="rep-fill"><div class="rep-bar h"></div></div><span class="rep-v"></span></div><div class="rep-track"><div class="rep-fill"><div class="rep-bar t"></div></div><span class="rep-v"></span></div>';
+    r.innerHTML='<div class="rep-name"></div><div class="rep-track" style="order:2"><div class="rep-fill"><div class="rep-bar h"></div></div><span class="rep-v"></span></div><div class="rep-track" style="order:1"><div class="rep-fill"><div class="rep-bar t"></div></div><span class="rep-v"></span></div>';
     r.querySelector('.rep-name').textContent=name;
     r.querySelector('.rep-bar.h').style.width=Math.max(v.hours?3:0, v.hours/maxH*100)+'%';
     r.querySelector('.rep-bar.t').style.width=Math.max(3, v.tasks/maxT*100)+'%';
-    const vs=r.querySelectorAll('.rep-v'); vs[0].textContent=r1(v.hours)+' h'; vs[1].textContent=v.tasks+' task'+(v.tasks===1?'':'s')+' · '+v.done+' done';
+    const vs=r.querySelectorAll('.rep-v'); vs[1].textContent=v.done+' done · '+(v.tasks-v.done)+' open'; vs[0].textContent=r1(v.hDone)+' h done · '+r1(v.hours-v.hDone)+' h open';
     bars.appendChild(r);
   });
   panel.appendChild(bc);
