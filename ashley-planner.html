@@ -7347,11 +7347,20 @@ let tasksMode='day', tasksAnchor=stripTime(new Date()), tasksQCache={}, tasksSeq
 function tasksQuarterKeyFor(d){ const q=Math.floor(d.getMonth()/3); return d.getFullYear()+'-'+q; }
 async function tasksQuarterList(d, force){
   const k=tasksQuarterKeyFor(d);
-  if(tasksQCache[k] && !force) return tasksQCache[k];
+  const hit=tasksQCache[k];
+  if(hit && !force && Date.now()-hit.at<120000) return hit.data;
   const q=Math.floor(d.getMonth()/3);
   const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'listAll', quarterStart: isoDate(new Date(d.getFullYear(),q*3,1)), quarterEnd: isoDate(new Date(d.getFullYear(),q*3+3,0)) } });
   if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
-  tasksQCache[k]=data; return data;
+  tasksQCache[k]={at:Date.now(), data}; return data;
+}
+// Tasks finished in a date range (by HubSpot completion date), whatever their due date.
+async function tasksCompletedIn(fromIso, toIso){
+  try{
+    const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'completedRange', fromIso, toIso } });
+    if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
+    return data;
+  }catch(e){ console.warn('completedRange', e); return []; }
 }
 function tasksStep(dir){
   if(tasksMode==='week'){ if(dir===0){ weekViewDate=mondayOfWeek(TODAY); loadWeek(); } else changeWeek(dir); return; }
@@ -7388,9 +7397,14 @@ async function renderTasksMode(){
   const body=document.getElementById('tasksListBody'), meta=document.getElementById('tasksListMeta'), err=document.getElementById('tasksListErr');
   body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Loading…</td></tr>'; meta.textContent=''; err.textContent='';
   let all;
-  try{ all=await tasksQuarterList(a); }catch(e){ if(seq!==tasksSeq) return; body.innerHTML=''; err.textContent='Couldn\'t load tasks: '+(e.message||e); return; }
+  let doneIn=[];
+  try{ [all, doneIn]=await Promise.all([tasksQuarterList(a), tasksCompletedIn(from, to)]); }catch(e){ if(seq!==tasksSeq) return; body.innerHTML=''; err.textContent='Couldn\'t load tasks: '+(e.message||e); return; }
   if(seq!==tasksSeq) return;
-  const list=all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to)
+  // due in this range, plus anything completed in this range (even if it was due another day)
+  const byId=new Map();
+  all.filter(t=>t.dueIso && t.dueIso>=from && t.dueIso<=to).forEach(t=>byId.set(String(t.id), t));
+  doneIn.forEach(t=>{ if(!byId.has(String(t.id))){ const same=all.find(x=>String(x.id)===String(t.id)); byId.set(String(t.id), same||t); if(!same) all.push(t); } });
+  const list=[...byId.values()]
     .sort((x,y)=>(taskIsDone(x)?1:0)-(taskIsDone(y)?1:0) || (x.dueIso||'').localeCompare(y.dueIso||''));
   const done=list.filter(taskIsDone).length;
   meta.textContent = list.length ? (list.length-done)+' open · '+done+' done' : '';
