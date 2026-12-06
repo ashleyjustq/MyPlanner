@@ -1442,6 +1442,22 @@
   .bs-spark polyline{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke:var(--muted);}
   .bs-spark polyline.good{stroke:#3BA776;} .bs-spark polyline.bad{stroke:#D9534F;}
   @media(max-width:640px){.bs-row{grid-template-columns:1fr auto;} .bs-chg{grid-column:1 / -1;order:3;} .bs-spark{width:110px;}}
+  /* Ashley no longer peeks at David from the Calendar views (Tasks → Delegated instead) */
+  .view-as-row.role-ashley-only{display:none !important;}
+  .deleg-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .deleg-stat{background:var(--lav);border-radius:14px;padding:10px 12px;}
+  .deleg-stat b{display:block;font-size:22px;color:var(--ink);} .deleg-stat span{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);}
+  .deleg-stat.bad b{color:#D9534F;} .deleg-stat.good b{color:#3BA776;}
+  .kid-card{border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px;background:#fff;}
+  .kid-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .kid-name{font-weight:700;font-size:16px;} .kid-meta{font-size:12px;color:var(--muted);}
+  .kid-task{display:flex;align-items:center;gap:10px;padding:6px 0;}
+  .kid-text{flex:1;font-size:14.5px;} .kid-text.done{text-decoration:line-through;color:var(--muted);}
+  .kid-due{font-size:12px;color:var(--muted);background:var(--sky-soft);border-radius:999px;padding:2px 8px;} .kid-due.late{color:#D9534F;background:#FCE8E8;}
+  .kid-add{display:grid;grid-template-columns:1fr 150px auto;gap:8px;margin-top:8px;}
+  #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:1fr auto;}
+  @media(max-width:640px){.kid-add{grid-template-columns:1fr auto;} .kid-add input[type=date]{grid-column:1 / -1;grid-row:2;}}
+  .kid-done summary{font-size:12.5px;color:var(--muted);cursor:pointer;margin-top:8px;}
 </style>
 </head>
 <body>
@@ -1707,6 +1723,7 @@
     <div class="rail-top">
       <img class="rail-logo" src="icon.png" alt="">
       <button class="rail-btn active" data-sec="calendar" title="Calendar" aria-label="Calendar"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></button>
+      <button class="rail-btn" data-sec="tasks" title="Tasks" aria-label="Tasks"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
       <button class="rail-btn" data-sec="plans" title="Plans &amp; upcoming" aria-label="Plans and upcoming"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.6 1-4.8 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.8-4.6 6.6-1z"/></svg></button>
       <button class="rail-btn role-ashley-only" data-sec="meals" title="Meals" aria-label="Meals"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg></button>
       <button class="rail-btn role-ashley-only" data-sec="meds" title="Health" aria-label="Health"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg></button>
@@ -1982,28 +1999,6 @@
       <textarea class="win-textarea role-ashley-only" id="weekLinger" style="min-height:60px;"></textarea>
     </div>
 
-    <!-- TASK PLANNER -->
-    <div class="card">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">Task Planner</div>
-        <button class="sync-btn" id="syncWeekTasksBtn">↻ Sync</button>
-      </div>
-      <div class="view-as-row role-ashley-only">
-        <button class="view-as-david-btn" id="viewDavidWeekBtn">View David's Week</button>
-      </div>
-      <div class="view-as-row role-david-only">
-        <button class="view-as-david-btn" id="viewAshleyWeekBtn">View Ashley's Week</button>
-      </div>
-      <div class="rest-hint" id="weekTasksHint" style="margin-bottom:6px;">Planned tasks from HubSpot for this week.</div>
-      <div class="meal-grid-wrap">
-        <table class="meal-table" id="weekTasksTable">
-          <thead><tr><th></th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th class="wknd-col" title="Show/hide weekend">SAT<span class="wknd-arrow"></span></th><th class="wknd-col" title="Show/hide weekend">SUN<span class="wknd-arrow"></span></th></tr></thead>
-          <tbody id="weekTasksBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-
   </div>
 
 
@@ -2125,10 +2120,56 @@
       <textarea class="win-textarea" id="quarterLinger" style="min-height:150px;"></textarea>
     </div>
 
+  </div>
+
+  </div><!-- /sec-calendar -->
+
+  <!-- ============ TASKS ============ -->
+  <div class="app-section" id="sec-tasks">
+    <div class="sec-title">Tasks</div>
+    <div class="subtabs" data-for="tasks">
+      <button class="subtab active" data-sub="week" type="button">This week</button>
+      <button class="subtab" data-sub="log" type="button">Log</button>
+      <button class="subtab role-ashley-only" data-sub="deleg" type="button">Delegated</button>
+    </div>
+    <div class="sub-panel active" data-panel="week">
+      <div class="navbar">
+        <button class="nav-arrow" id="tasksWeekPrev">‹</button>
+        <div class="navbar-center">
+          <div id="tasksWeekLabel">—</div>
+          <button class="jump-btn" id="tasksJumpThisWeek">Jump to this week</button>
+        </div>
+        <button class="nav-arrow" id="tasksWeekNext">›</button>
+      </div>
+    <!-- TASK PLANNER -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title" style="font-size:19px;">Task Planner</div>
+        <button class="sync-btn" id="syncWeekTasksBtn">↻ Sync</button>
+      </div>
+      <div class="view-as-row role-ashley-only">
+        <button class="view-as-david-btn" id="viewDavidWeekBtn">View David's Week</button>
+      </div>
+      <div class="view-as-row role-david-only">
+        <button class="view-as-david-btn" id="viewAshleyWeekBtn">View Ashley's Week</button>
+      </div>
+      <div class="rest-hint" id="weekTasksHint" style="margin-bottom:6px;">Planned tasks from HubSpot for this week.</div>
+      <div class="meal-grid-wrap">
+        <table class="meal-table" id="weekTasksTable">
+          <thead><tr><th></th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th class="wknd-col" title="Show/hide weekend">SAT<span class="wknd-arrow"></span></th><th class="wknd-col" title="Show/hide weekend">SUN<span class="wknd-arrow"></span></th></tr></thead>
+          <tbody id="weekTasksBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+
+    </div>
+    <div class="sub-panel" data-panel="log">
     <!-- MY TASKS -->
     <div class="card">
       <div class="card-title-row">
         <div class="card-title" style="font-size:19px;">My Tasks</div>
+        <div class="field-inline" id="tasksLogQuarter"></div>
       </div>
       <div class="view-as-row role-ashley-only">
         <button class="view-as-david-btn" id="viewDavidTasksTableBtn">View David's Tasks</button>
@@ -2144,9 +2185,41 @@
       </div>
       <div class="my-tasks-pagination" id="myTasksPagination"></div>
     </div>
+    </div>
+    <div class="sub-panel role-ashley-only" data-panel="deleg">
+      <div class="card">
+        <div class="card-title-row">
+          <div class="card-title" style="font-size:19px;">David</div>
+          <div style="display:flex;gap:8px;align-items:center;"><span class="field-inline" id="delegQuarterLabel"></span><button class="sync-btn" id="delegDavidRefresh" type="button">↻ Sync</button></div>
+        </div>
+        <div class="deleg-stats" id="delegDavidStats"></div>
+        <div class="subtabs subtabs-mini" id="delegFilter" style="margin:10px 0;">
+          <button class="subtab active" data-f="open" type="button">Open</button>
+          <button class="subtab" data-f="done" type="button">Done</button>
+          <button class="subtab" data-f="all" type="button">All</button>
+        </div>
+        <div class="push-modal-error" id="delegDavidErr"></div>
+        <div class="my-tasks-table-wrap">
+          <table class="my-tasks-table">
+            <thead><tr><th></th><th>Task</th><th>Status</th><th>Project</th><th>Due</th></tr></thead>
+            <tbody id="delegDavidBody"></tbody>
+          </table>
+        </div>
+        <div id="delegDavidMore" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title-row">
+          <div class="card-title" style="font-size:19px;">Kids</div>
+          <div class="field-inline">kept in your planner</div>
+        </div>
+        <div id="delegKids"></div>
+        <div class="kid-add" style="margin-top:12px;">
+          <input class="push-field-input" id="kidsAddPersonInput" placeholder="Add a person…">
+          <button class="rec-btn" id="kidsAddPersonBtn" type="button">+ Add</button>
+        </div>
+      </div>
+    </div>
   </div>
-
-  </div><!-- /sec-calendar -->
 
   <!-- ============ PLANS / UPCOMING ============ -->
   <div class="app-section" id="sec-plans">
@@ -2775,58 +2848,71 @@ async function jumpToSearchResult(nav){
 }
 
 const KNOWN_PREFIXES = ['day-','week-','meals-','quarter-'];
+/* Backup = everything you own in Supabase: every planner_data row (days,
+   weeks, meals, quarters, meds/vitals logs, body logs, medication list,
+   birthdays, plan links, …) plus recipes and recipe photos. In-memory copies
+   of what's on screen win over stored ones, so unsaved-but-visible edits are
+   included. Older backups (a flat {key: value} file) still import. */
+async function sbFetchAll(table, cols, extra){
+  const out=[]; const page=500;
+  for(let from=0;;from+=page){
+    let q=sb.from(table).select(cols).eq('user_id', currentUser.id).range(from, from+page-1);
+    const {data, error} = await q;
+    if(error) throw error;
+    out.push(...(data||[]));
+    if(!data || data.length<page) break;
+  }
+  return out;
+}
 async function exportAllData(){
-  const out = {};
-
-  // Guaranteed-safe: whatever's currently loaded in memory, no storage call needed.
-  if(currentDayKey && dayData) out[currentDayKey] = dayData;
-  if(currentWeekKey && weekData) out[currentWeekKey] = weekData;
-  if(currentMealsKey && mealsData) out[currentMealsKey] = mealsData;
-  if(dayMealsKey && dayMealsData) out[dayMealsKey] = dayMealsData;
-  if(currentQuarterKey && browsedQuarterData) out[currentQuarterKey] = browsedQuarterData;
-  if(TODAY_QUARTER_KEY && quarterData) out[TODAY_QUARTER_KEY] = quarterData;
-
-  const inMemoryCount = Object.keys(out).length;
-  let scannedCount = 0, failedCount = 0;
-
-  // Best-effort: also pull in everything else from storage, but don't let
-  // failures here block the export — the in-memory data above is already safe.
+  const btnNote = (m)=>{ try{ recToast(m); }catch(_){ } };
+  btnNote('Preparing backup…');
+  const planner = {};
+  let problems = [];
   try{
-    for(const prefix of KNOWN_PREFIXES){
-      const list = await slist(prefix);
-      for(const k of (list.keys||[])){
-        if(out.hasOwnProperty(k)) continue; // already have the fresher in-memory copy
-        const v = await sget(k);
-        if(v!==null){ out[k]=v; scannedCount++; }
-        else{ failedCount++; }
-      }
-    }
-  }catch(e){ console.error('export scan failed', e); }
-
-  const blob = new Blob([JSON.stringify(out, null, 2)], {type:'application/json'});
+    (await sbFetchAll('planner_data','key,value')).forEach(r=>{ planner[r.key]=r.value; });
+  }catch(e){ console.error('export planner_data', e); problems.push('planner data'); }
+  // fresher in-memory copies of what's open
+  [[currentDayKey,dayData],[currentWeekKey,weekData],[currentMealsKey,mealsData],[dayMealsKey,dayMealsData],[currentQuarterKey,browsedQuarterData],[TODAY_QUARTER_KEY,quarterData]]
+    .forEach(([k,v])=>{ if(k && v) planner[k]=v; });
+  let recipesOut=[], photosOut=[];
+  if(currentRole!=='david'){
+    try{ recipesOut = await sbFetchAll('recipes','*'); }catch(e){ console.error('export recipes', e); problems.push('recipes'); }
+    try{ photosOut = await sbFetchAll('recipe_photos','recipe_id,data'); }catch(e){ console.error('export photos', e); problems.push('recipe photos'); }
+  }
+  const out = { backupVersion: 2, exportedAt: new Date().toISOString(), planner_data: planner, recipes: recipesOut, recipe_photos: photosOut };
+  const blob = new Blob([JSON.stringify(out)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = 'ashley-planner-backup-' + isoDate(new Date()) + '.json';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-
-  if(failedCount>0){
-    alert('Backup saved with ' + (inMemoryCount+scannedCount) + ' items. ' + failedCount + ' older items couldn\'t be read from storage right now and were left out — export again once storage is stable to get those too.');
-  }
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  const summary = Object.keys(planner).length+' planner items, '+recipesOut.length+' recipes, '+photosOut.length+' photos';
+  if(problems.length) alert('Backup saved ('+summary+'), but these couldn\'t be read right now: '+problems.join(', ')+'. Export again in a minute to include them.');
+  else btnNote('Backup saved: '+summary+'.');
 }
 async function importAllData(file){
   const text = await file.text();
   let data;
   try{ data = JSON.parse(text); }catch(e){ alert('That file isn\'t valid JSON.'); return; }
-  const keys = Object.keys(data);
-  if(!confirm('This will restore '+keys.length+' saved items from this backup file, overwriting anything with the same key. Continue?')) return;
+  const v2 = data && data.backupVersion===2 && data.planner_data;
+  const planner = v2 ? data.planner_data : data;
+  const recs = v2 ? (data.recipes||[]) : [], photos = v2 ? (data.recipe_photos||[]) : [];
+  const keys = Object.keys(planner);
+  if(!confirm('Restore '+keys.length+' planner items'+(v2?', '+recs.length+' recipes and '+photos.length+' photos':'')+' from this backup? Anything with the same name is overwritten; nothing else is deleted.')) return;
   let failed = 0;
-  for(const k of keys){
-    const ok = await sset(k, data[k]);
-    if(!ok) failed++;
+  for(const k of keys){ const ok = await sset(k, planner[k]); if(!ok) failed++; }
+  const uid=currentUser.id;
+  for(let i=0;i<recs.length;i+=25){
+    const rows=recs.slice(i,i+25).map(r=>Object.assign({}, r, {user_id:uid}));
+    const {error}=await sb.from('recipes').upsert(rows,{onConflict:'id'}); if(error){ console.error(error); failed+=rows.length; }
   }
-  alert(failed===0 ? 'Restored '+keys.length+' items.' : 'Restored '+(keys.length-failed)+' of '+keys.length+' items — '+failed+' failed, check the error banner.');
+  for(let i=0;i<photos.length;i+=10){
+    const rows=photos.slice(i,i+10).map(r=>({recipe_id:r.recipe_id, user_id:uid, data:r.data}));
+    const {error}=await sb.from('recipe_photos').upsert(rows,{onConflict:'recipe_id'}); if(error){ console.error(error); failed+=rows.length; }
+  }
+  alert(failed===0 ? 'Backup restored.' : 'Restored, but '+failed+' item(s) failed — check the error banner and try again.');
   location.reload();
 }
 
@@ -4726,6 +4812,7 @@ function renderWeek(){
   document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
   document.getElementById('mealsWeekOfLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
+  document.getElementById('tasksWeekLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
 
   const dayNames=[['mon','MON'],['tue','TUE'],['wed','WED'],['thu','THU'],['fri','FRI'],['sat','SAT'],['sun','SUN']];
   const grid=document.getElementById('weekDaysGrid'); grid.innerHTML='';
@@ -6693,7 +6780,7 @@ function applyMealsNav(){
   document.getElementById('mealsWeekPanel').style.display = mealsMode==='week' ? '' : 'none';
   document.querySelectorAll('#mealsModeTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.mode===mealsMode));
 }
-let currentSection='calendar', currentSubs={meals:'plan', meds:'body'};
+let currentSection='calendar', currentSubs={meals:'plan', meds:'body', tasks:'week'};
 function showSection(sec, sub){
   if(!document.getElementById('sec-'+sec)) sec='calendar';
   currentSection=sec;
@@ -6702,13 +6789,19 @@ function showSection(sec, sub){
   closeDrawer();
   window.scrollTo({top:0});
   if(sec==='plans') renderPlansSection();
-  if(sec==='meals' || sec==='meds') showSub(sec, sub || currentSubs[sec]);
+  if(sec==='meals' || sec==='meds' || sec==='tasks') showSub(sec, sub || currentSubs[sec]);
 }
 async function showSub(sec, sub){
   currentSubs[sec]=sub;
   const root=document.getElementById('sec-'+sec);
   root.querySelectorAll('.subtabs[data-for] .subtab').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
   root.querySelectorAll('.sub-panel').forEach(p=>p.classList.toggle('active', p.dataset.panel===sub));
+  if(sec==='tasks'){
+    if(sub==='week' && !weekData) await loadWeek();
+    if(sub==='log'){ const q=calendarQuarterOf(quarterViewDate); document.getElementById('tasksLogQuarter').textContent='Q'+q.qNum+' '+q.year; renderMyTasksTable(); }
+    if(sub==='deleg') showDelegated();
+    return;
+  }
   if(sec==='meals'){
     applyMealsNav();
     if(sub==='recipes'){ showRecipesView(); return; }
@@ -6750,6 +6843,7 @@ function initNav(){
   };
   document.getElementById('medsListEditBtn').onclick=()=>openMedsEditor();
   initBody();
+  initTasksSection();
   // Doctor view lives in Medications → Doctor view
   const inner=document.querySelector('#doctorOverlay .doctor-inner');
   if(inner) document.getElementById('medsDoctorPanel').appendChild(inner);
@@ -7051,6 +7145,7 @@ async function renderBodyStats(box, seq){
   });
   if(usedWeekly){ const n=document.createElement('div'); n.className='empty-hint'; n.style.marginTop='8px'; n.textContent='Includes weekly averages from before daily logging.'; card.appendChild(n); }
   box.appendChild(card);
+  if(bodyMode!=='week'){ await renderVitalsCard(box, fromIso, toIso, seq); if(seq!==bodyLoadSeq) return; }
 
   // Food & water averages from the day records
   const sums={water:0,protein:0,calories:0}, cnt={water:0,protein:0,calories:0};
@@ -7067,6 +7162,53 @@ async function renderBodyStats(box, seq){
   });
   box.appendChild(nut);
 }
+/* Vitals & meds trends for Month / Quarter (Week already has the Meds &
+   Vitals card). Reads the meds-YYYY-MM-DD logs from the Day checklist. */
+async function renderVitalsCard(box, fromIso, toIso, seq){
+  if(!medsConfigLoaded) await loadMedsConfig();
+  const recs = await sgetRange('meds-', fromIso, toIso);
+  if(seq!==bodyLoadSeq) return;
+  const days=[]; for(let d=new Date(fromIso+'T12:00:00'); isoDate(stripTime(d))<=toIso; d.setDate(d.getDate()+1)){ const iso=isoDate(stripTime(d)); days.push(healthDay(iso, recs[iso])); }
+  const past=days.filter(d=>!d.future);
+  const st=healthStats(past);
+  const card=document.createElement('div'); card.className='card';
+  card.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">Vitals &amp; meds</div><div class="field-inline">from your morning check-ins</div></div>';
+  const series=k=>past.filter(d=>d[k]!=null && d[k]!=='').map(d=>({iso:d.iso, v:+d[k]}));
+  const r0=v=>Math.round(v);
+  const row=(label, pts, unit, good, fmtAvg)=>{
+    const el=document.createElement('div'); el.className='bs-row';
+    const left=document.createElement('div');
+    const n=document.createElement('div'); n.className='bs-name'; n.textContent=label;
+    const m=document.createElement('div'); m.className='bs-meta';
+    const chg=document.createElement('div'); chg.className='bs-chg';
+    const avg=document.createElement('div'); avg.className='bs-avg';
+    if(!pts.length){ m.textContent='no readings'; avg.textContent='—'; }
+    else{
+      const vals=pts.map(p=>p.v), mean=vals.reduce((a,c)=>a+c,0)/vals.length;
+      m.textContent = vals.length===1 ? '1 reading' : (r0(Math.min(...vals))+'–'+r0(Math.max(...vals))+(unit?' '+unit:'')+' · '+vals.length+' readings');
+      avg.innerHTML='<b></b><span></span>'; avg.querySelector('b').textContent=fmtAvg?fmtAvg(mean):r0(mean); avg.querySelector('span').textContent=(unit?' '+unit:'')+' avg';
+      if(vals.length>=2){
+        const d=r0(vals[vals.length-1]-vals[0]);
+        if(d===0) chg.innerHTML='<span class="health-flat">no change</span>';
+        else { const ok=(d<0)===(good==='down'); chg.innerHTML='<span class="'+(ok?'trend-good':'trend-bad')+'">'+(d<0?'▼ ':'▲ ')+Math.abs(d)+'</span>'; }
+        chg.appendChild(bodySpark(pts, good));
+      }
+    }
+    left.append(n,m); el.append(left,chg,avg); card.appendChild(el);
+  };
+  const sys=series('sys'), dia=series('dia');
+  row('Blood pressure', sys, 'mmHg', 'down', mean=>{ const dv=dia.length? r0(dia.reduce((a,c)=>a+c.v,0)/dia.length):'—'; return r0(mean)+'/'+dv; });
+  row('Pulse', series('pulse'), 'bpm', 'down');
+  row('Fasting glucose', series('glucose'), 'mg/dL', 'down');
+  // adherence
+  const ad=document.createElement('div'); ad.className='bs-row';
+  const pct = st.due ? Math.round(st.taken/st.due*100) : null;
+  ad.innerHTML='<div><div class="bs-name">Doses taken</div><div class="bs-meta"></div></div><div class="bs-chg"></div><div class="bs-avg"><b></b><span></span></div>';
+  ad.querySelector('.bs-meta').textContent = st.due ? (st.taken+' of '+st.due+' logged as taken'+(st.missed?' · '+st.missed+' not logged':'')+(st.skipped?' · '+st.skipped+' skipped':'')) : 'none due';
+  ad.querySelector('.bs-avg b').textContent = pct===null ? '—' : pct+'%';
+  card.appendChild(ad);
+  box.appendChild(card);
+}
 function bodySpark(p, good){
   const W=90,H=26, vals=p.map(x=>x.v), mn=Math.min(...vals), mx=Math.max(...vals), rng=(mx-mn)||1;
   const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
@@ -7082,6 +7224,111 @@ function initBody(){
   document.getElementById('bodyPrev').onclick=()=>bodyStep(-1);
   document.getElementById('bodyNext').onclick=()=>bodyStep(1);
   document.getElementById('bodyJumpBtn').onclick=()=>{ bodyAnchor=stripTime(new Date()); renderBody(); };
+}
+
+/* ================= TASKS SECTION =================
+   This week = the Week view's Task Planner (shares weekViewDate).
+   Log = the Quarter's My Tasks table.
+   Delegated (Ashley only) = David's HubSpot tasks for the planner quarter,
+   plus simple per-kid lists kept in planner_data 'delegated-kids'. */
+let delegDavid=null, delegFilter='open', delegShowAll=false, kidsData=null;
+async function loadDelegDavid(){
+  delegDavid=null; renderDelegDavid();
+  const { qNum, year } = calendarQuarterOf(quarterViewDate);
+  document.getElementById('delegQuarterLabel').textContent='Q'+qNum+' '+year;
+  try{
+    const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'listAll', viewAs:'david', quarterStart: isoDate(new Date(year,(qNum-1)*3,1)), quarterEnd: isoDate(new Date(year,qNum*3,0)) } });
+    if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
+    delegDavid=data;
+  }catch(e){ console.error('delegated: David tasks', e); delegDavid=[]; document.getElementById('delegDavidErr').textContent='Couldn\'t load David\'s tasks: '+(e.message||e); }
+  renderDelegDavid();
+}
+function renderDelegDavid(){
+  const body=document.getElementById('delegDavidBody'), stats=document.getElementById('delegDavidStats'), more=document.getElementById('delegDavidMore');
+  body.innerHTML=''; more.innerHTML='';
+  document.querySelectorAll('#delegFilter .subtab').forEach(b=>b.classList.toggle('active', b.dataset.f===delegFilter));
+  if(delegDavid===null){ stats.innerHTML=''; body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Loading…</td></tr>'; return; }
+  const todayIso=isoDate(stripTime(new Date()));
+  const open=delegDavid.filter(t=>!taskIsDone(t)), done=delegDavid.filter(t=>taskIsDone(t));
+  const overdue=open.filter(t=>t.dueIso && t.dueIso<todayIso);
+  stats.innerHTML='';
+  [['Open',open.length,''],['Overdue',overdue.length,overdue.length?'bad':''],['Done',done.length,'good']].forEach(([k,v,c])=>{
+    const b=document.createElement('div'); b.className='deleg-stat '+c; b.innerHTML='<b></b><span></span>'; b.querySelector('b').textContent=v; b.querySelector('span').textContent=k; stats.appendChild(b);
+  });
+  let list = delegFilter==='open' ? open.slice().sort((a,b)=>(a.dueIso||'9999').localeCompare(b.dueIso||'9999'))
+           : delegFilter==='done' ? done.slice().sort((a,b)=>(b.dueIso||'').localeCompare(a.dueIso||''))
+           : delegDavid.slice().sort((a,b)=>(a.dueIso||'9999').localeCompare(b.dueIso||'9999'));
+  if(!list.length){ body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Nothing here.</td></tr>'; return; }
+  const LIMIT=25, shown = delegShowAll ? list : list.slice(0,LIMIT);
+  shown.forEach(t=>body.appendChild(buildMyTaskRow(t, delegDavid, 'david', renderDelegDavid)));
+  if(list.length>LIMIT){ const b=document.createElement('button'); b.className='add-btn'; b.type='button'; b.textContent = delegShowAll ? 'Show fewer' : 'Show all '+list.length; b.onclick=()=>{ delegShowAll=!delegShowAll; renderDelegDavid(); }; more.appendChild(b); }
+}
+
+/* ---- Kids (planner-only lists) ---- */
+async function loadKids(){ const r=await sget('delegated-kids'); kidsData = (r && Array.isArray(r.people)) ? r : {people:[]}; }
+function saveKids(){ sset('delegated-kids', kidsData); }
+function kidsWeekStart(){ return isoDate(mondayOfWeek(stripTime(new Date()))); }
+function renderKids(){
+  const wrap=document.getElementById('delegKids'); wrap.innerHTML='';
+  const todayIso=isoDate(stripTime(new Date())), wk=kidsWeekStart();
+  kidsData.people.forEach((p,pi)=>{
+    const card=document.createElement('div'); card.className='kid-card';
+    const open=p.tasks.filter(t=>!t.done), doneWk=p.tasks.filter(t=>t.done && (t.doneAt||'')>=wk);
+    const head=document.createElement('div'); head.className='kid-head';
+    head.innerHTML='<div class="kid-name"></div><div class="kid-meta"></div>';
+    head.querySelector('.kid-name').textContent=p.name;
+    head.querySelector('.kid-meta').textContent=open.length+' open · '+doneWk.length+' done this week';
+    card.appendChild(head);
+    const list=document.createElement('div');
+    open.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).forEach(t=>list.appendChild(kidTaskRow(p,t,todayIso)));
+    if(!open.length){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent='Nothing assigned.'; list.appendChild(e); }
+    card.appendChild(list);
+    // add
+    const add=document.createElement('div'); add.className='kid-add';
+    const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder='Assign something to '+p.name+'…';
+    const due=document.createElement('input'); due.className='push-field-input'; due.type='date';
+    const btn=document.createElement('button'); btn.className='rec-btn primary'; btn.type='button'; btn.textContent='Add';
+    const doAdd=()=>{ const v=inp.value.trim(); if(!v) return; p.tasks.push({id:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), text:v, due:due.value||'', done:false, created:todayIso}); saveKids(); renderKids(); };
+    btn.onclick=doAdd; inp.onkeydown=e=>{ if(e.key==='Enter') doAdd(); };
+    add.append(inp,due,btn); card.appendChild(add);
+    // recently done
+    const recent=p.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,10);
+    if(recent.length){
+      const det=document.createElement('details'); det.className='kid-done';
+      const sm=document.createElement('summary'); sm.textContent='Recently done ('+p.tasks.filter(t=>t.done).length+')'; det.appendChild(sm);
+      recent.forEach(t=>det.appendChild(kidTaskRow(p,t,todayIso)));
+      card.appendChild(det);
+    }
+    wrap.appendChild(card);
+  });
+}
+function kidTaskRow(p,t,todayIso){
+  const row=document.createElement('div'); row.className='task-row kid-task';
+  const chk=document.createElement('div'); chk.className='chk'+(t.done?' checked':'');
+  chk.onclick=()=>{ t.done=!t.done; t.doneAt = t.done ? todayIso : ''; saveKids(); renderKids(); };
+  const txt=document.createElement('div'); txt.className='kid-text'+(t.done?' done':''); txt.textContent=t.text;
+  row.append(chk,txt);
+  if(t.due){ const d=document.createElement('span'); d.className='kid-due'+(!t.done && t.due<todayIso?' late':''); d.textContent=new Date(t.due+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}); row.appendChild(d); }
+  const del=document.createElement('button'); del.className='del-btn'; del.type='button'; del.textContent='✕'; del.setAttribute('aria-label','Delete');
+  del.onclick=()=>{ p.tasks=p.tasks.filter(x=>x!==t); saveKids(); renderKids(); };
+  row.appendChild(del);
+  return row;
+}
+async function showDelegated(){
+  if(!kidsData){ document.getElementById('delegKids').innerHTML='<div class="empty-hint">Loading…</div>'; await loadKids(); }
+  renderKids();
+  if(delegDavid===null || delegDavid.length===0) loadDelegDavid(); else renderDelegDavid();
+}
+function initTasksSection(){
+  document.getElementById('tasksWeekPrev').onclick=()=>changeWeek(-1);
+  document.getElementById('tasksWeekNext').onclick=()=>changeWeek(1);
+  document.getElementById('tasksJumpThisWeek').onclick=()=>{ weekViewDate=mondayOfWeek(TODAY); loadWeek(); };
+  document.querySelectorAll('#delegFilter .subtab').forEach(b=>b.addEventListener('click',()=>{ delegFilter=b.dataset.f; delegShowAll=false; renderDelegDavid(); }));
+  document.getElementById('delegDavidRefresh').onclick=loadDelegDavid;
+  document.getElementById('kidsAddPersonBtn').onclick=()=>{
+    const i=document.getElementById('kidsAddPersonInput'); const n=i.value.trim(); if(!n) return;
+    kidsData.people.push({name:n,tasks:[]}); i.value=''; saveKids(); renderKids();
+  };
 }
 
 </script>
