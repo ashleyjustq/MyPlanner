@@ -1420,6 +1420,25 @@
   .ml-proto{background:var(--accent-soft);color:var(--accent-ink);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;}
   #medsDoctorPanel .fullpage-modal-close{display:none;}
   #medsDoctorPanel .doctor-inner{padding:0;max-width:none;}
+  .subtabs-mini{max-width:420px;margin-left:auto;margin-right:auto;padding:4px;}
+  .subtabs-mini .subtab{padding:7px 6px;font-size:11px;}
+  .body-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+  @media(max-width:640px){.body-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .body-cell{display:block;cursor:text;}
+  .body-cell .totals-box-value{display:flex;align-items:baseline;gap:4px;}
+  .body-cell input{width:100% !important;max-width:120px;min-width:0;}
+  .body-cell input::placeholder{color:#C9C4D6;}
+  .body-last{font-size:11px;color:var(--muted);margin-top:4px;}
+  .bs-row{display:grid;grid-template-columns:1fr auto 120px;gap:14px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--border);}
+  .bs-row:last-of-type{border-bottom:none;}
+  .bs-name{font-weight:600;font-size:14.5px;}
+  .bs-meta{font-size:12px;color:var(--muted);margin-top:2px;}
+  .bs-avg{text-align:right;} .bs-avg b{font-size:20px;color:var(--ink);} .bs-avg span{font-size:12px;color:var(--muted);}
+  .bs-chg{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;}
+  .bs-spark{width:90px;height:26px;}
+  .bs-spark polyline{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke:var(--muted);}
+  .bs-spark polyline.good{stroke:#3BA776;} .bs-spark polyline.bad{stroke:#D9534F;}
+  @media(max-width:640px){.bs-row{grid-template-columns:1fr auto;} .bs-chg{grid-column:1 / -1;order:3;} .bs-spark{width:110px;}}
 </style>
 </head>
 <body>
@@ -2284,100 +2303,31 @@
   <div class="app-section role-ashley-only" id="sec-meds">
     <div class="sec-title">Health</div>
     <div class="subtabs" data-for="meds">
-      <button class="subtab active" data-sub="list" type="button">Medications</button>
-      <button class="subtab" data-sub="body" type="button">My body</button>
+      <button class="subtab active" data-sub="body" type="button">My body</button>
+      <button class="subtab" data-sub="list" type="button">Medications</button>
       <button class="subtab" data-sub="doctor" type="button">Doctor view</button>
     </div>
-    <div class="sub-panel" data-panel="body">
+    <div class="sub-panel active" data-panel="body">
+      <div class="subtabs subtabs-mini" id="bodyModeTabs">
+        <button class="subtab active" data-mode="day" type="button">Day</button>
+        <button class="subtab" data-mode="week" type="button">Week</button>
+        <button class="subtab" data-mode="month" type="button">Month</button>
+        <button class="subtab" data-mode="quarter" type="button">Quarter</button>
+      </div>
       <div class="navbar">
-        <button class="nav-arrow" id="healthWeekPrev">‹</button>
+        <button class="nav-arrow" id="bodyPrev">‹</button>
         <div class="navbar-center">
-          <div id="healthWeekLabel">—</div>
-          <button class="jump-btn" id="healthJumpThisWeek">Jump to this week</button>
+          <div id="bodyNavLabel">—</div>
+          <button class="jump-btn" id="bodyJumpBtn">Jump to today</button>
         </div>
-        <button class="nav-arrow" id="healthWeekNext">›</button>
+        <button class="nav-arrow" id="bodyNext">›</button>
       </div>
-    <!-- MY BODY -->
-    <div class="card role-ashley-only">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">My Body</div>
-        <div class="field-inline">Weekly</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card-label">Weekly Averages</div>
-        <div class="totals-grid cols-3">
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Weight</div>
-            <div class="totals-box-value">
-              <input type="number" id="avgWeightInput" value="0" min="0" step="0.1"><span class="unit">lb</span>
-            </div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Body Water</div>
-            <div class="totals-box-value">
-              <input type="number" id="avgWaterInput" value="0" min="0" max="100" step="0.1"><span class="unit">%</span>
-            </div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Fat</div>
-            <div class="totals-box-value">
-              <input type="number" id="avgFatInput" value="0" min="0" max="100" step="0.1"><span class="unit">%</span>
-            </div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Muscle</div>
-            <div class="totals-box-value">
-              <input type="number" id="avgMuscleInput" value="0" min="0" max="100" step="0.1"><span class="unit">%</span>
-            </div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Protein</div>
-            <div class="totals-box-value">
-              <input type="number" id="avgBodyProteinInput" value="0" min="0" max="100" step="0.1"><span class="unit">%</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div id="bodyContent"></div>
     </div>
-    <!-- MY HEALTH -->
-    <div class="card role-ashley-only">
-      <div class="card-title-row">
-        <div class="card-title" style="font-size:19px;">This Quarter</div>
-        <div class="field-inline" id="healthQuarterLabel"></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card-label">Body Stats — This Quarter</div>
-        <div class="health-row"><div class="health-row-label">Weight</div><div class="health-row-change" id="healthChangeWeight">—</div></div>
-        <div class="health-row"><div class="health-row-label">Body Water</div><div class="health-row-change" id="healthChangeWater">—</div></div>
-        <div class="health-row"><div class="health-row-label">Fat</div><div class="health-row-change" id="healthChangeFat">—</div></div>
-        <div class="health-row"><div class="health-row-label">Muscle</div><div class="health-row-change" id="healthChangeMuscle">—</div></div>
-        <div class="health-row"><div class="health-row-label">Protein</div><div class="health-row-change" id="healthChangeProtein">—</div></div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-card-label">Daily Averages — This Quarter</div>
-        <div class="totals-grid cols-3">
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Water</div>
-            <div class="totals-box-value" id="healthAvgWater">—</div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Protein</div>
-            <div class="totals-box-value" id="healthAvgProtein">—</div>
-          </div>
-          <div class="totals-box">
-            <div class="totals-box-label">Avg Calories</div>
-            <div class="totals-box-value" id="healthAvgCalories">—</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    </div>
-    <div class="sub-panel active" data-panel="list">
+    <div class="sub-panel" data-panel="list">
       <div class="card">
         <div class="card-title-row">
-          <div class="card-title" style="font-size:19px;">My medications</div>
+          <div class="card-title" style="font-size:19px;">Medications</div>
           <button class="rec-btn primary" id="medsListEditBtn" type="button">Edit</button>
         </div>
         <div id="medsListBody"></div>
@@ -4784,7 +4734,6 @@ function renderWeek(){
   document.getElementById('navWeekLabel').textContent = isPhoneWidth() ? (fmtShort(weekViewDate)+' – '+fmtShort(sunEnd)) : fmtFullRange(weekViewDate, sunEnd);
   document.getElementById('weekWeekNum').textContent = 'Week ' + weekLabel(weekViewDate);
   document.getElementById('mealsWeekOfLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
-  document.getElementById('healthWeekLabel').textContent = 'Week of ' + fmtShort(weekViewDate) + ' – ' + fmtShort(sunEnd);
 
   const dayNames=[['mon','MON'],['tue','TUE'],['wed','WED'],['thu','THU'],['fri','FRI'],['sat','SAT'],['sun','SUN']];
   const grid=document.getElementById('weekDaysGrid'); grid.innerHTML='';
@@ -4824,17 +4773,6 @@ function renderWeek(){
     inp.oninput=()=>{ weekData.moves[cat.id]=inp.value; saveWeekDebounced(); };
     row.appendChild(dot); row.appendChild(name); row.appendChild(inp); ml.appendChild(row);
   });
-
-  const bwEl=document.getElementById('avgWeightInput'); if(document.activeElement!==bwEl) bwEl.value=weekData.body.weight;
-  bwEl.oninput=()=>{ weekData.body.weight=bwEl.value; saveWeekDebounced(); };
-  const bwaEl=document.getElementById('avgWaterInput'); if(document.activeElement!==bwaEl) bwaEl.value=weekData.body.water;
-  bwaEl.oninput=()=>{ weekData.body.water=bwaEl.value; saveWeekDebounced(); };
-  const bfEl=document.getElementById('avgFatInput'); if(document.activeElement!==bfEl) bfEl.value=weekData.body.fat;
-  bfEl.oninput=()=>{ weekData.body.fat=bfEl.value; saveWeekDebounced(); };
-  const bmEl=document.getElementById('avgMuscleInput'); if(document.activeElement!==bmEl) bmEl.value=weekData.body.muscle;
-  bmEl.oninput=()=>{ weekData.body.muscle=bmEl.value; saveWeekDebounced(); };
-  const bpEl=document.getElementById('avgBodyProteinInput'); if(document.activeElement!==bpEl) bpEl.value=weekData.body.protein;
-  bpEl.oninput=()=>{ weekData.body.protein=bpEl.value; saveWeekDebounced(); };
 
   const wwEl=document.getElementById('whatWorked'); if(document.activeElement!==wwEl) wwEl.value=weekData.whatWorked;
   wwEl.oninput=()=>{ weekData.whatWorked=wwEl.value; saveWeekDebounced(); };
@@ -6716,7 +6654,7 @@ function initRecipes(){
    Medications are their own screens, switched from the left rail (bottom bar
    on phones). Meals' week is the same week as Calendar → Week (shared
    weekViewDate), so editing either always edits the same record. */
-let currentSection='calendar', currentSubs={meals:'plan', meds:'list'};
+let currentSection='calendar', currentSubs={meals:'plan', meds:'body'};
 function showSection(sec, sub){
   if(!document.getElementById('sec-'+sec)) sec='calendar';
   currentSection=sec;
@@ -6730,7 +6668,7 @@ function showSection(sec, sub){
 async function showSub(sec, sub){
   currentSubs[sec]=sub;
   const root=document.getElementById('sec-'+sec);
-  root.querySelectorAll('.subtab').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
+  root.querySelectorAll('.subtabs[data-for] .subtab').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
   root.querySelectorAll('.sub-panel').forEach(p=>p.classList.toggle('active', p.dataset.panel===sub));
   if(sec==='meals'){
     document.getElementById('mealsWeekNav').style.display = sub==='recipes' ? 'none' : '';
@@ -6740,10 +6678,7 @@ async function showSub(sec, sub){
   }
   if(sec==='meds'){
     if(sub==='list') renderMedsList();
-    if(sub==='body'){
-      if(!weekData) await loadWeek();
-      const q=document.getElementById('healthQuarterLabel'); const ql=document.getElementById('quarterLabelField')||document.getElementById('navQuarterLabel'); if(q&&ql) q.textContent=ql.textContent;
-    }
+    if(sub==='body') renderBody();
     if(sub==='doctor'){
       const fromEl=document.getElementById('doctorFrom'), toEl=document.getElementById('doctorTo');
       if(!fromEl.value){ const t=stripTime(new Date()); const f=new Date(t); f.setDate(f.getDate()-13); fromEl.value=isoDate(f); toEl.value=isoDate(t); }
@@ -6756,7 +6691,7 @@ function closeDrawer(){ const r=document.getElementById('appRail'); if(r) r.clas
 
 function initNav(){
   document.querySelectorAll('.rail-btn[data-sec]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.sec)));
-  document.querySelectorAll('.subtabs').forEach(t=>t.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>showSub(t.dataset.for, b.dataset.sub))));
+  document.querySelectorAll('.subtabs[data-for]').forEach(t=>t.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>showSub(t.dataset.for, b.dataset.sub))));
   const rail=document.getElementById('appRail');
   document.getElementById('railMoreBtn').onclick=(e)=>{ e.stopPropagation(); rail.classList.toggle('more-open'); };
   document.getElementById('railBackupBtn').onclick=(e)=>{ e.stopPropagation(); rail.classList.toggle('backup-open'); };
@@ -6770,9 +6705,7 @@ function initNav(){
     mealsData.shopping=mealsData.shopping.filter(i=>!i.done); renderShoppingList(); saveMealsDebounced();
   };
   document.getElementById('medsListEditBtn').onclick=()=>openMedsEditor();
-  document.getElementById('healthWeekPrev').onclick=()=>changeWeek(-1);
-  document.getElementById('healthWeekNext').onclick=()=>changeWeek(1);
-  document.getElementById('healthJumpThisWeek').onclick=()=>{ weekViewDate=mondayOfWeek(TODAY); loadWeek(); };
+  initBody();
   // Doctor view lives in Medications → Doctor view
   const inner=document.querySelector('#doctorOverlay .doctor-inner');
   if(inner) document.getElementById('medsDoctorPanel').appendChild(inner);
@@ -6915,6 +6848,192 @@ async function saveCelebEditor(){
   const ok=await sset('celebrations', clean);
   if(ok===false){ err.textContent='Couldn\'t save. Try again.'; return; }
   celebrations=clean; document.getElementById('celebOverlay').classList.remove('show'); drawUpcoming();
+}
+
+/* ================= HEALTH → MY BODY =================
+   Day: log scale numbers for one date → planner_data 'body-YYYY-MM-DD'.
+   Week / Month / Quarter: stats computed from those daily logs (average,
+   change first→last, range, trend line), plus food averages from the day
+   records. Older weeks logged as weekly averages (week-*.body) still count
+   for any week that has no daily logs, so history carries over. */
+const BODY_FIELDS = [
+  {k:'weight',  label:'Weight',       unit:'lb', good:'down', step:'0.1'},
+  {k:'water',   label:'Body water',   unit:'%',  good:'up',   step:'0.1'},
+  {k:'fat',     label:'Body fat',     unit:'%',  good:'down', step:'0.1'},
+  {k:'muscle',  label:'Muscle',       unit:'%',  good:'up',   step:'0.1'},
+  {k:'protein', label:'Protein',      unit:'%',  good:'up',   step:'0.1'},
+  {k:'bmi',     label:'BMI',          unit:'',   good:'down', step:'0.1'},
+  {k:'visceral',label:'Visceral fat', unit:'',   good:'down', step:'1'},
+  {k:'bone',    label:'Bone mass',    unit:'lb', good:'up',   step:'0.1'}
+];
+let bodyMode='day', bodyAnchor=stripTime(new Date()), bodyDayRec=null, bodyDayIso=null, bodyLoadSeq=0;
+function bodyIso(d){ return isoDate(stripTime(d)); }
+function bodyBounds(){
+  const a=bodyAnchor;
+  if(bodyMode==='week'){ const s=mondayOfWeek(a); const e=new Date(s); e.setDate(e.getDate()+6); return {start:s,end:e}; }
+  if(bodyMode==='month'){ return {start:new Date(a.getFullYear(),a.getMonth(),1), end:new Date(a.getFullYear(),a.getMonth()+1,0)}; }
+  if(bodyMode==='quarter'){ const q=calendarQuarterOf(a); return quarterBoundsFromLabel('Q'+q.qNum, q.year); }
+  return {start:a,end:a};
+}
+function bodyLabel(){
+  const b=bodyBounds(), fs=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  if(bodyMode==='day') return bodyAnchor.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  if(bodyMode==='week') return 'Week of '+fs(b.start)+' – '+fs(b.end);
+  if(bodyMode==='month') return bodyAnchor.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const q=calendarQuarterOf(bodyAnchor); return 'Q'+q.qNum+' '+q.year+' · '+fs(b.start)+' – '+fs(b.end);
+}
+function bodyStep(dir){
+  const a=new Date(bodyAnchor);
+  if(bodyMode==='day') a.setDate(a.getDate()+dir);
+  else if(bodyMode==='week') a.setDate(a.getDate()+7*dir);
+  else if(bodyMode==='month'){ a.setDate(1); a.setMonth(a.getMonth()+dir); }
+  else { const b=bodyBounds(); if(dir>0){ a.setTime(b.end.getTime()); a.setDate(a.getDate()+1); } else { a.setTime(b.start.getTime()); a.setDate(a.getDate()-1); } }
+  bodyAnchor=stripTime(a); renderBody();
+}
+function setBodyMode(m){
+  bodyMode=m;
+  document.querySelectorAll('#bodyModeTabs .subtab').forEach(b=>b.classList.toggle('active', b.dataset.mode===m));
+  document.getElementById('bodyJumpBtn').textContent = m==='day'?'Jump to today':('Jump to this '+m);
+  renderBody();
+}
+async function renderBody(){
+  document.getElementById('bodyNavLabel').textContent=bodyLabel();
+  const box=document.getElementById('bodyContent');
+  const seq=++bodyLoadSeq;
+  box.innerHTML='<div class="card"><div class="empty-hint">Loading…</div></div>';
+  if(bodyMode==='day') await renderBodyDay(box, seq); else await renderBodyStats(box, seq);
+}
+
+/* ---- Day entry ---- */
+const _saveBodyDeb = debounce((iso,rec)=>{ sset('body-'+iso, rec); }, 500);
+async function renderBodyDay(box, seq){
+  const iso=bodyIso(bodyAnchor);
+  const back=new Date(bodyAnchor); back.setDate(back.getDate()-90);
+  const recs=await sgetRange('body-', bodyIso(back), iso);
+  if(seq!==bodyLoadSeq) return;
+  bodyDayIso=iso; bodyDayRec=Object.assign({}, recs[iso]||{});
+  // last known value per field (for placeholders)
+  const prior=Object.keys(recs).filter(k=>k<iso).sort().reverse();
+  const last={}; BODY_FIELDS.forEach(f=>{ const k=prior.find(d=>recs[d] && recs[d][f.k]!==undefined && recs[d][f.k]!==''); if(k) last[f.k]={v:recs[k][f.k], d:k}; });
+  box.innerHTML='';
+  const card=document.createElement('div'); card.className='card';
+  card.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">Log your numbers</div><div class="field-inline"></div></div>';
+  card.querySelector('.field-inline').textContent = Object.keys(recs[iso]||{}).length ? 'Saved' : 'Nothing logged yet';
+  const grid=document.createElement('div'); grid.className='body-grid';
+  BODY_FIELDS.forEach(f=>{
+    const cell=document.createElement('label'); cell.className='totals-box body-cell';
+    const lab=document.createElement('div'); lab.className='totals-box-label'; lab.textContent=f.label;
+    const val=document.createElement('div'); val.className='totals-box-value';
+    const inp=document.createElement('input'); inp.type='number'; inp.inputMode='decimal'; inp.step=f.step; inp.min='0';
+    inp.value = bodyDayRec[f.k]!==undefined ? bodyDayRec[f.k] : '';
+    if(last[f.k]) inp.placeholder=String(last[f.k].v);
+    inp.oninput=()=>{
+      const v=inp.value.trim();
+      if(v==='') delete bodyDayRec[f.k]; else bodyDayRec[f.k]=parseFloat(v);
+      card.querySelector('.field-inline').textContent='Saving…';
+      _saveBodyDeb(bodyDayIso, Object.assign({}, bodyDayRec));
+      setTimeout(()=>{ if(card.isConnected) card.querySelector('.field-inline').textContent='Saved'; }, 900);
+    };
+    val.appendChild(inp);
+    if(f.unit){ const u=document.createElement('span'); u.className='unit'; u.textContent=f.unit; val.appendChild(u); }
+    cell.append(lab,val);
+    if(last[f.k]){ const h=document.createElement('div'); h.className='body-last'; h.textContent='Last: '+last[f.k].v+(f.unit?' '+f.unit:'')+' · '+new Date(last[f.k].d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}); cell.appendChild(h); }
+    grid.appendChild(cell);
+  });
+  card.appendChild(grid);
+  const hint=document.createElement('div'); hint.className='empty-hint'; hint.style.marginTop='10px';
+  hint.textContent='Fill in what your scale shows. Gray numbers are your last reading. Leave anything blank you didn\'t measure.';
+  card.appendChild(hint);
+  box.appendChild(card);
+}
+
+/* ---- Week / Month / Quarter stats ---- */
+async function renderBodyStats(box, seq){
+  const b=bodyBounds(), fromIso=bodyIso(b.start), toIso=bodyIso(b.end);
+  const wkFrom=new Date(b.start); wkFrom.setDate(wkFrom.getDate()-6);
+  const [daily, weekly, days] = await Promise.all([
+    sgetRange('body-', fromIso, toIso),
+    sgetRange('week-', bodyIso(wkFrom), toIso),
+    sgetRange('day-', fromIso, toIso)
+  ]);
+  if(seq!==bodyLoadSeq) return;
+  // points per field: daily logs, plus legacy weekly averages for weeks without daily logs
+  const pts={}; BODY_FIELDS.forEach(f=>pts[f.k]=[]);
+  Object.keys(daily).sort().forEach(iso=>{ BODY_FIELDS.forEach(f=>{ const v=parseFloat(daily[iso][f.k]); if(!isNaN(v) && v>0) pts[f.k].push({iso,v}); }); });
+  let usedWeekly=false;
+  Object.keys(weekly).sort().forEach(mon=>{
+    const w=weekly[mon]; if(!w || !w.body) return;
+    const s=new Date(mon+'T00:00:00'), e=new Date(s); e.setDate(e.getDate()+6);
+    const sIso=bodyIso(s), eIso=bodyIso(e);
+    const ptIso = sIso<fromIso ? fromIso : sIso; if(ptIso>toIso) return;
+    BODY_FIELDS.forEach(f=>{
+      const v=parseFloat(w.body[f.k]); if(isNaN(v) || v<=0) return;
+      if(Object.keys(daily).some(d=>d>=sIso && d<=eIso && daily[d][f.k]!==undefined)) return;
+      pts[f.k].push({iso:ptIso, v, weekly:true}); usedWeekly=true;
+    });
+  });
+  BODY_FIELDS.forEach(f=>pts[f.k].sort((x,y)=>x.iso.localeCompare(y.iso)));
+  const loggedDays=new Set(); Object.keys(daily).forEach(d=>{ if(Object.keys(daily[d]||{}).length) loggedDays.add(d); });
+
+  box.innerHTML='';
+  const card=document.createElement('div'); card.className='card';
+  card.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">Body stats</div><div class="field-inline"></div></div>';
+  card.querySelector('.field-inline').textContent = loggedDays.size + ' day'+(loggedDays.size===1?'':'s')+' logged';
+  const shown=BODY_FIELDS.filter(f=>pts[f.k].length || ['weight','water','fat','muscle','protein'].includes(f.k));
+  shown.forEach(f=>{
+    const p=pts[f.k], row=document.createElement('div'); row.className='bs-row';
+    const name=document.createElement('div'); name.className='bs-name'; name.textContent=f.label;
+    const avg=document.createElement('div'); avg.className='bs-avg';
+    const meta=document.createElement('div'); meta.className='bs-meta';
+    const chg=document.createElement('div'); chg.className='bs-chg';
+    if(!p.length){ avg.textContent='—'; meta.textContent='no readings'; }
+    else{
+      const vals=p.map(x=>x.v), mean=vals.reduce((a,c)=>a+c,0)/vals.length, r1=v=>Math.round(v*10)/10;
+      avg.innerHTML='<b></b><span></span>'; avg.querySelector('b').textContent=r1(mean); avg.querySelector('span').textContent=(f.unit?' '+f.unit:'')+' avg';
+      meta.textContent = vals.length===1 ? '1 reading' : (r1(Math.min(...vals))+'–'+r1(Math.max(...vals))+(f.unit?' '+f.unit:'')+' · '+vals.length+' readings');
+      if(vals.length>=2){
+        const d=r1(vals[vals.length-1]-vals[0]);
+        if(d===0) chg.innerHTML='<span class="health-flat">no change</span>';
+        else { const good=(d<0)===(f.good==='down'); chg.innerHTML='<span class="'+(good?'trend-good':'trend-bad')+'">'+(d<0?'▼ ':'▲ ')+Math.abs(d)+(f.unit?' '+f.unit:'')+'</span>'; }
+        chg.appendChild(bodySpark(p, f.good));
+      }
+    }
+    const left=document.createElement('div'); left.append(name,meta);
+    row.append(left, chg, avg); card.appendChild(row);
+  });
+  if(usedWeekly){ const n=document.createElement('div'); n.className='empty-hint'; n.style.marginTop='8px'; n.textContent='Includes weekly averages from before daily logging.'; card.appendChild(n); }
+  box.appendChild(card);
+
+  // Food & water averages from the day records
+  const sums={water:0,protein:0,calories:0}, cnt={water:0,protein:0,calories:0};
+  Object.values(days).forEach(r=>{ ['water','protein','calories'].forEach(k=>{ const v=parseFloat(r&&r[k]); if(v>0){ sums[k]+=v; cnt[k]++; } }); });
+  const nut=document.createElement('div'); nut.className='card';
+  nut.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">Daily averages</div><div class="field-inline">from your Day view</div></div><div class="totals-grid cols-3"></div>';
+  const g=nut.querySelector('.totals-grid');
+  [['water','Water','cups',1],['protein','Protein eaten','g',0],['calories','Calories','cal',0]].forEach(([k,l,u,dec])=>{
+    const bx=document.createElement('div'); bx.className='totals-box';
+    bx.innerHTML='<div class="totals-box-label"></div><div class="totals-box-value"></div>';
+    bx.querySelector('.totals-box-label').textContent=l;
+    bx.querySelector('.totals-box-value').textContent = cnt[k] ? (Math.round(sums[k]/cnt[k]*Math.pow(10,dec))/Math.pow(10,dec))+' '+u : '—';
+    g.appendChild(bx);
+  });
+  box.appendChild(nut);
+}
+function bodySpark(p, good){
+  const W=90,H=26, vals=p.map(x=>x.v), mn=Math.min(...vals), mx=Math.max(...vals), rng=(mx-mn)||1;
+  const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('class','bs-spark');
+  const pl=document.createElementNS(ns,'polyline');
+  pl.setAttribute('points', vals.map((v,i)=>((i/(vals.length-1))*(W-4)+2).toFixed(1)+','+(H-3-((v-mn)/rng)*(H-6)).toFixed(1)).join(' '));
+  const d=vals[vals.length-1]-vals[0], ok=(d<0)===(good==='down');
+  pl.setAttribute('class', d===0?'flat':(ok?'good':'bad'));
+  svg.appendChild(pl); return svg;
+}
+function initBody(){
+  document.querySelectorAll('#bodyModeTabs .subtab').forEach(b=>b.addEventListener('click',()=>setBodyMode(b.dataset.mode)));
+  document.getElementById('bodyPrev').onclick=()=>bodyStep(-1);
+  document.getElementById('bodyNext').onclick=()=>bodyStep(1);
+  document.getElementById('bodyJumpBtn').onclick=()=>{ bodyAnchor=stripTime(new Date()); renderBody(); };
 }
 
 </script>
