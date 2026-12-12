@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#EEF5FC">
+<title>Quintana Family Board</title>
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  Family wall board — a standalone page for the kitchen touch screen (Cozyla).
+  Separate from ashley-planner.html on purpose; it shares only the Supabase
+  project and styling tokens.
+
+  Data comes from the `family-board` Supabase Edge Function, authorized by a
+  device key (the screen can't do a Google sign-in). The key is never in this
+  file: the screen's launcher app opens this page with #k=<key> once, the page
+  stores it in localStorage and strips it from the address bar.
+
+  Tabs: Chores (HubSpot tasks assigned to David with a Kid set), Calendar
+  (Family + Home colored events from Ashley's Google Calendar, next 7 days),
+  Recipes (read-only from the recipes table).
+
+  Hidden admin corner: press and hold the top-left corner for 3 seconds.
+-->
+<style>
+  :root{
+    --ink:#1E1830; --muted:#7D7893; --border:#E4E9F2; --paper:#FFFFFF;
+    --accent:#2E89C0; --accent-soft:#E3F1FB; --accent-glow:rgba(46,137,192,.22);
+    --family:#3DAF8A; --family-soft:#E2F6EE;
+    --home:#E8893B; --home-soft:#FDF0E3;
+    --overdue:#D9475B;
+    --kid-Anthony:#2E89C0; --kid-Anthony-soft:#E3F1FB;
+    --kid-Daniel:#3DAF8A;  --kid-Daniel-soft:#E2F6EE;
+    --kid-Arabelle:#D9609A;--kid-Arabelle-soft:#FCE8F2;
+    --r-lg:28px; --r-md:20px; --r-sm:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;}
+  body{
+    font-family:'Noto Sans',-apple-system,'Segoe UI',sans-serif;color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 8% -10%, rgba(126,190,236,.35), transparent 60%),
+      radial-gradient(900px 500px at 105% 110%, rgba(217,96,154,.14), transparent 60%),
+      radial-gradient(800px 500px at 60% 120%, rgba(61,175,138,.14), transparent 60%),
+      #F3F7FC;
+    -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;
+  }
+  h1,h2,h3,.inter{font-family:'Inter','Noto Sans',sans-serif;}
+  button{font-family:inherit;color:inherit;}
+
+  .board{display:flex;flex-direction:column;height:100vh;padding:22px 28px 22px;gap:18px;}
+
+  /* ---- Header ---- */
+  .top{display:flex;align-items:center;gap:24px;}
+  .clock{font-family:'Inter',sans-serif;font-weight:800;font-size:64px;letter-spacing:-.03em;line-height:1;}
+  .clock small{font-size:24px;font-weight:700;color:var(--muted);margin-left:6px;letter-spacing:0;}
+  .date-block{display:flex;flex-direction:column;gap:2px;}
+  .date-day{font-family:'Inter',sans-serif;font-weight:700;font-size:26px;}
+  .date-sub{font-size:18px;color:var(--muted);font-weight:500;}
+  .tabs{margin-left:auto;display:flex;gap:10px;background:rgba(255,255,255,.7);padding:8px;border-radius:999px;
+    box-shadow:0 8px 30px rgba(30,24,48,.06);border:1px solid rgba(255,255,255,.9);backdrop-filter:blur(10px);}
+  .tab{border:none;background:transparent;font-size:22px;font-weight:700;padding:14px 30px;border-radius:999px;cursor:pointer;
+    font-family:'Inter',sans-serif;color:var(--muted);display:flex;align-items:center;gap:10px;transition:all .2s;}
+  .tab svg{width:26px;height:26px;}
+  .tab.active{background:var(--accent);color:#fff;box-shadow:0 8px 24px var(--accent-glow);}
+  .status-dot{width:12px;height:12px;border-radius:50%;background:#B8C3D3;margin-left:6px;flex:none;}
+  .status-dot.ok{background:#3DAF8A;box-shadow:0 0 0 5px rgba(61,175,138,.15);}
+  .status-dot.err{background:var(--overdue);box-shadow:0 0 0 5px rgba(217,71,91,.15);}
+
+  .view{flex:1;min-height:0;display:none;}
+  .view.active{display:flex;}
+
+  /* ---- Chores ---- */
+  #view-chores{gap:22px;}
+  .kid{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--paper);border-radius:var(--r-lg);
+    box-shadow:0 18px 50px -18px var(--kid-glow, rgba(46,137,192,.35)), 0 2px 8px rgba(30,24,48,.04);
+    border:1px solid rgba(255,255,255,.9);overflow:hidden;position:relative;}
+  .kid::before{content:"";position:absolute;inset:0 0 auto 0;height:150px;
+    background:linear-gradient(180deg,var(--kid-soft),rgba(255,255,255,0));pointer-events:none;}
+  .kid-head{position:relative;padding:22px 24px 14px;display:flex;align-items:center;gap:16px;}
+  .avatar{width:68px;height:68px;border-radius:50%;background:var(--kid-color);color:#fff;display:flex;align-items:center;justify-content:center;
+    font-family:'Inter',sans-serif;font-weight:800;font-size:32px;box-shadow:0 8px 22px -6px var(--kid-color);flex:none;}
+  .kid-name{font-family:'Inter',sans-serif;font-weight:800;font-size:36px;letter-spacing:-.02em;line-height:1.05;}
+  .kid-count{font-size:19px;color:var(--muted);font-weight:600;margin-top:3px;}
+  .stars{margin-left:auto;display:flex;align-items:center;gap:6px;background:#FFF7E0;color:#B07A00;border-radius:999px;padding:10px 16px;
+    font-family:'Inter',sans-serif;font-weight:800;font-size:26px;flex:none;}
+  .stars svg{width:28px;height:28px;}
+  .progress{position:relative;margin:0 24px 8px;height:12px;border-radius:99px;background:#EEF1F6;overflow:hidden;}
+  .progress > i{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:var(--kid-color);transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .chores{flex:1;overflow-y:auto;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;}
+  .chore{display:flex;align-items:center;gap:18px;padding:18px 18px;min-height:88px;border-radius:var(--r-md);background:#F7F9FC;
+    border:2px solid transparent;cursor:pointer;transition:transform .12s, background .2s, opacity .3s;text-align:left;width:100%;}
+  .chore:active{transform:scale(.98);}
+  .chore .box{width:52px;height:52px;border-radius:50%;border:4px solid var(--kid-color);flex:none;display:flex;align-items:center;justify-content:center;background:#fff;transition:all .2s;}
+  .chore .box svg{width:30px;height:30px;opacity:0;transform:scale(.4);transition:all .25s;color:#fff;}
+  .chore .txt{flex:1;min-width:0;}
+  .chore .title{font-size:27px;font-weight:600;line-height:1.2;word-wrap:break-word;}
+  .chore .meta{font-size:17px;font-weight:600;color:var(--muted);margin-top:4px;}
+  .chore.overdue{border-color:rgba(217,71,91,.25);background:#FFF5F6;}
+  .chore.overdue .meta{color:var(--overdue);}
+  .chore.done{background:transparent;opacity:.55;min-height:64px;padding:10px 18px;}
+  .chore.done .box{background:var(--kid-color);width:42px;height:42px;}
+  .chore.done .box svg{opacity:1;transform:scale(1);width:24px;height:24px;}
+  .chore.done .title{font-size:21px;text-decoration:line-through;text-decoration-thickness:2px;}
+  .chore.pending{pointer-events:none;opacity:.6;}
+  .done-label{font-size:15px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:12px 6px 0;}
+  .all-done{margin:18px 8px;padding:28px 18px;border-radius:var(--r-md);text-align:center;background:var(--kid-soft);}
+  .all-done .big{font-size:56px;line-height:1;}
+  .all-done .msg{font-family:'Inter',sans-serif;font-weight:800;font-size:28px;margin-top:10px;color:var(--kid-color);}
+  .all-done .sub{font-size:18px;color:var(--muted);margin-top:4px;font-weight:500;}
+
+  /* ---- Calendar ---- */
+  #view-calendar{gap:14px;}
+  .day{flex:1;min-width:0;background:var(--paper);border-radius:var(--r-md);display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 10px 30px -14px rgba(30,24,48,.18);border:1px solid rgba(255,255,255,.9);}
+  .day.today{flex:1.45;box-shadow:0 18px 50px -16px var(--accent-glow);outline:3px solid var(--accent);}
+  .day-head{padding:16px 16px 10px;}
+  .day-name{font-family:'Inter',sans-serif;font-weight:800;font-size:22px;}
+  .day.today .day-name{color:var(--accent);}
+  .day-num{font-size:16px;color:var(--muted);font-weight:600;}
+  .day-events{flex:1;overflow-y:auto;padding:4px 10px 14px;display:flex;flex-direction:column;gap:10px;}
+  .ev{border-radius:var(--r-sm);padding:12px 12px;background:var(--family-soft);border-left:6px solid var(--family);}
+  .ev.home{background:var(--home-soft);border-left-color:var(--home);}
+  .ev-time{font-size:15px;font-weight:700;color:var(--muted);}
+  .ev-title{font-size:19px;font-weight:600;line-height:1.25;margin-top:2px;word-wrap:break-word;}
+  .day.today .ev-title{font-size:22px;}
+  .ev.past{opacity:.45;}
+  .day-empty{color:#B3B0C2;font-size:16px;padding:8px 6px;font-weight:500;}
+  .legend{position:absolute;bottom:28px;right:34px;display:flex;gap:18px;font-size:15px;font-weight:600;color:var(--muted);}
+  .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;background:var(--family);vertical-align:-1px;}
+  .legend span.home::before{background:var(--home);}
+
+  /* ---- Recipes ---- */
+  #view-recipes{flex-direction:column;gap:16px;}
+  .rec-bar{display:flex;gap:14px;align-items:center;}
+  .rec-bar input,.rec-bar select{font-size:22px;padding:16px 22px;border-radius:999px;border:2px solid var(--border);background:#fff;font-family:inherit;color:var(--ink);outline:none;}
+  .rec-bar input{flex:1;}
+  .rec-bar input:focus,.rec-bar select:focus{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-glow);}
+  .rec-count{font-size:18px;color:var(--muted);font-weight:600;white-space:nowrap;}
+  .rec-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;align-content:start;padding:4px 4px 20px;}
+  .rec-card{background:#fff;border-radius:var(--r-md);overflow:hidden;cursor:pointer;border:none;padding:0;text-align:left;
+    box-shadow:0 10px 30px -14px rgba(30,24,48,.22);transition:transform .12s;}
+  .rec-card:active{transform:scale(.97);}
+  .rec-img{height:170px;background:linear-gradient(135deg,#E3F1FB,#FCE8F2);background-size:cover;background-position:center;}
+  .rec-name{font-family:'Inter',sans-serif;font-weight:700;font-size:20px;padding:12px 16px 4px;line-height:1.2;}
+  .rec-meta{font-size:15px;color:var(--muted);padding:0 16px 14px;font-weight:500;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(30,24,48,.45);display:none;align-items:center;justify-content:center;z-index:50;backdrop-filter:blur(4px);}
+  .modal-bg.show{display:flex;}
+  .modal{background:#fff;border-radius:var(--r-lg);width:min(1500px,94vw);height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(30,24,48,.35);}
+  .modal-head{display:flex;align-items:center;gap:20px;padding:22px 26px;border-bottom:1px solid var(--border);}
+  .modal-head .thumb{width:84px;height:84px;border-radius:18px;background-size:cover;background-position:center;flex:none;background-color:var(--accent-soft);}
+  .modal-head h2{margin:0;font-size:34px;letter-spacing:-.02em;}
+  .modal-head .sub{font-size:18px;color:var(--muted);margin-top:4px;font-weight:500;}
+  .scale{margin-left:auto;display:flex;gap:6px;background:#F1F4F9;border-radius:999px;padding:6px;}
+  .scale button{border:none;background:transparent;font-size:20px;font-weight:800;padding:10px 20px;border-radius:999px;cursor:pointer;font-family:'Inter',sans-serif;color:var(--muted);}
+  .scale button.on{background:#fff;color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08);}
+  .close-x{border:none;background:#F1F4F9;width:64px;height:64px;border-radius:50%;font-size:34px;cursor:pointer;flex:none;line-height:1;}
+  .modal-body{flex:1;display:flex;min-height:0;}
+  .modal-body section{overflow-y:auto;padding:22px 28px 30px;}
+  .ingredients{width:38%;border-right:1px solid var(--border);background:#FAFCFE;}
+  .steps{flex:1;}
+  .modal-body h3{font-size:16px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 14px;}
+  .ing{font-size:22px;line-height:1.45;padding:8px 0;border-bottom:1px dashed var(--border);}
+  .ing.hdr{font-weight:800;border:none;padding-top:16px;color:var(--accent);}
+  .step{display:flex;gap:16px;font-size:23px;line-height:1.5;margin-bottom:18px;}
+  .step b{flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif;font-size:20px;}
+  .notes{font-size:19px;color:var(--muted);line-height:1.5;margin-top:24px;white-space:pre-wrap;}
+
+  /* ---- Pairing / errors / admin ---- */
+  .center-card{margin:auto;background:#fff;border-radius:var(--r-lg);padding:40px 44px;max-width:720px;text-align:center;box-shadow:0 20px 60px -20px var(--accent-glow);}
+  .center-card h2{font-size:34px;margin:0 0 10px;}
+  .center-card p{font-size:20px;color:var(--muted);line-height:1.5;margin:0 0 22px;}
+  .center-card input{width:100%;font-size:22px;padding:16px 20px;border-radius:16px;border:2px solid var(--border);font-family:ui-monospace,monospace;}
+  .btn{border:none;background:var(--accent);color:#fff;font-size:22px;font-weight:700;padding:16px 32px;border-radius:999px;cursor:pointer;margin-top:16px;font-family:'Inter',sans-serif;box-shadow:0 8px 24px var(--accent-glow);}
+  .btn.ghost{background:#F1F4F9;color:var(--ink);box-shadow:none;}
+  .banner{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 26px;border-radius:999px;font-size:18px;font-weight:600;z-index:60;opacity:0;transition:opacity .3s;pointer-events:none;max-width:80vw;}
+  .banner.show{opacity:.92;}
+  #adminHotspot{position:fixed;top:0;left:0;width:90px;height:90px;z-index:70;}
+  .admin{position:fixed;inset:0;background:rgba(30,24,48,.55);z-index:80;display:none;align-items:center;justify-content:center;}
+  .admin.show{display:flex;}
+  .admin .center-card .btn{display:block;width:100%;}
+  .burst{position:fixed;pointer-events:none;z-index:90;font-size:44px;animation:burst 1s ease-out forwards;}
+  @keyframes burst{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
+  .spin{width:44px;height:44px;border-radius:50%;border:5px solid var(--accent-soft);border-top-color:var(--accent);animation:sp 1s linear infinite;margin:40px auto;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s;z-index:40;}
+  .dim.on{opacity:.55;}
+
+  @media (max-width:1100px){
+    .clock{font-size:48px}.tab{padding:12px 18px;font-size:18px}.kid-name{font-size:28px}.chore .title{font-size:22px}
+    #view-chores{gap:14px}.board{padding:16px}
+  }
+  @media (orientation:portrait){
+    #view-chores,#view-calendar{flex-direction:column;overflow-y:auto}
+    .kid{min-height:420px;flex:none}.day{flex:none;min-height:180px}.day.today{flex:none}
+    .top{flex-wrap:wrap}.tabs{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div id="adminHotspot" aria-hidden="true"></div>
+<div class="dim" id="dim"></div>
+
+<div class="board" id="board" style="display:none">
+  <div class="top">
+    <div class="clock" id="clock">--:--</div>
+    <div class="date-block"><div class="date-day" id="dateDay"></div><div class="date-sub" id="dateSub"></div></div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-view="chores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Chores</button>
+      <button class="tab" data-view="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendar</button>
+      <button class="tab" data-view="recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.9A5 5 0 0 1 7 4a5.5 5.5 0 0 1 10 0 5 5 0 0 1 1 9.9V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M6 17h12"/></svg>Recipes</button>
+      <span class="status-dot" id="statusDot" title="Sync status"></span>
+    </div>
+  </div>
+
+  <div class="view active" id="view-chores"></div>
+  <div class="view" id="view-calendar"></div>
+  <div class="view" id="view-recipes">
+    <div class="rec-bar">
+      <input id="recSearch" type="search" placeholder="Search recipes…" autocomplete="off">
+      <select id="recCat"><option value="">All categories</option></select>
+      <span class="rec-count" id="recCount"></span>
+    </div>
+    <div class="rec-grid" id="recGrid"><div class="spin"></div></div>
+  </div>
+</div>
+
+<div class="board" id="pairScreen" style="display:none">
+  <div class="center-card">
+    <h2>Connect this screen</h2>
+    <p>Paste the board key to link this screen to the family board. You only do this once.</p>
+    <input id="pairInput" placeholder="Board key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn" id="pairBtn">Connect</button>
+    <p id="pairErr" style="color:var(--overdue);margin-top:14px;"></p>
+  </div>
+</div>
+
+<div class="modal-bg" id="recModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="thumb" id="rmThumb"></div>
+      <div style="min-width:0"><h2 id="rmName"></h2><div class="sub" id="rmSub"></div></div>
+      <div class="scale" id="rmScale"><button data-x="1" class="on">1×</button><button data-x="2">2×</button><button data-x="3">3×</button></div>
+      <button class="close-x" id="rmClose" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <section class="ingredients"><h3>Ingredients</h3><div id="rmIng"></div></section>
+      <section class="steps"><h3>Steps</h3><div id="rmSteps"></div><div class="notes" id="rmNotes"></div></section>
+    </div>
+  </div>
+</div>
+
+<div class="admin" id="admin">
+  <div class="center-card">
+    <h2>Screen settings</h2>
+    <p id="adminInfo"></p>
+    <button class="btn" id="admReload">Reload board</button>
+    <button class="btn ghost" id="admSettings">Open Android settings</button>
+    <button class="btn ghost" id="admHome">Exit to the Cozyla app</button>
+    <button class="btn ghost" id="admUnpair">Disconnect this screen</button>
+    <button class="btn ghost" id="admClose">Close</button>
+  </div>
+</div>
+
+<div class="banner" id="banner"></div>
+
+<script>
+'use strict';
+var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
+var KEY_STORE = 'familyBoardKey';
+var KIDS = ['Anthony','Daniel','Arabelle'];
+var TZ = 'America/Chicago';
+var CHORE_REFRESH_MS = 60 * 1000;
+var CAL_REFRESH_MS = 10 * 60 * 1000;
+var IDLE_RESET_MS = 3 * 60 * 1000;
+var NIGHT_START = 21, NIGHT_END = 6; // dim the screen 9pm–6am
+
+var state = { key:null, chores:null, cal:null, recipes:null, view:'chores', pending:{}, lastOk:0 };
+var $ = function(id){ return document.getElementById(id); };
+var Native = window.BoardApp || null; // injected by the Android launcher app
+
+/* ---------- key handling ---------- */
+function readKey(){
+  var m = (location.hash || '').match(/[#&]k=([A-Za-z0-9_\-]+)/);
+  if(m){
+    try{ localStorage.setItem(KEY_STORE, m[1]); }catch(e){}
+    history.replaceState(null, '', location.pathname + location.search);
+    return m[1];
+  }
+  try{ return localStorage.getItem(KEY_STORE); }catch(e){ return null; }
+}
+
+function api(body){
+  return fetch(FN_URL, {
+    method:'POST',
+    headers:{ 'content-type':'application/json', 'x-board-key': state.key },
+    body: JSON.stringify(body)
+  }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(d){
+      if(r.status === 401){ var e = new Error('unauthorized'); e.code = 401; throw e; }
+      if(!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+      setStatus(true);
+      return d;
+    });
+  }).catch(function(e){
+    if(e.code !== 401) setStatus(false);
+    throw e;
+  });
+}
+
+function setStatus(ok){
+  if(ok) state.lastOk = Date.now();
+  var dot = $('statusDot');
+  dot.className = 'status-dot ' + (ok ? 'ok' : 'err');
+  dot.title = ok ? 'Synced' : 'Offline, retrying';
+}
+
+var bannerTimer;
+function toast(msg){
+  var b = $('banner'); b.textContent = msg; b.classList.add('show');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(function(){ b.classList.remove('show'); }, 3500);
+}
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+/* ---------- time helpers (always Central) ---------- */
+function centralParts(d){
+  var f = new Intl.DateTimeFormat('en-US', { timeZone:TZ, weekday:'long', month:'long', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
+  var o = {}; f.formatToParts(d || new Date()).forEach(function(p){ o[p.type] = p.value; });
+  return o;
+}
+function centralHour(){ return Number(new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', hourCycle:'h23' }).format(new Date())); }
+function fmtTime(iso){ return new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', minute:'2-digit' }).format(new Date(iso)).replace(':00','').replace(' ',''); }
+function isoToLocalDate(iso){ var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
+function shortDate(iso){ return isoToLocalDate(iso).toLocaleDateString('en-US', { month:'short', day:'numeric' }); }
+function dayName(iso){ return isoToLocalDate(iso).toLocaleDateString('en-US', { weekday:'long' }); }
+function addDaysIso(iso, n){ var d = isoToLocalDate(iso); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+function tickClock(){
+  var p = centralParts();
+  $('clock').innerHTML = esc(p.hour + ':' + p.minute) + '<small>' + esc(p.dayPeriod || '') + '</small>';
+  $('dateDay').textContent = p.weekday;
+  $('dateSub').textContent = p.month + ' ' + p.day + ', ' + p.year;
+  var h = centralHour();
+  $('dim').classList.toggle('on', h >= NIGHT_START || h < NIGHT_END);
+}
+
+/* ---------- Chores ---------- */
+var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var STAR_SVG = '<svg viewBox="0 0 24 24" fill="#F0B23A"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+var CHEERS = ['All done! 🎉','You crushed it! 🙌','Chore champion! 🏆','Nothing left! ⭐','Way to go! 🎊'];
+
+function loadChores(){
+  return api({ action:'chores' }).then(function(d){ state.chores = d; renderChores(); })
+    .catch(function(e){ if(e.code === 401) return unpaired(); if(!state.chores) $('view-chores').innerHTML = errorCard('Couldn\'t load chores', e.message); });
+}
+
+function errorCard(title, msg){
+  return '<div class="center-card"><h2>' + esc(title) + '</h2><p>' + esc(msg) + '</p><p>Retrying automatically.</p></div>';
+}
+
+function renderChores(){
+  var d = state.chores; if(!d) return;
+  var html = KIDS.map(function(kid, i){
+    var k = d.kids[kid] || { open:[], done:[] };
+    var total = k.open.length + k.done.length;
+    var pct = total ? Math.round(k.done.length / total * 100) : 0;
+    var style = '--kid-color:var(--kid-' + kid + ');--kid-soft:var(--kid-' + kid + '-soft);--kid-glow:' + ['rgba(46,137,192,.35)','rgba(61,175,138,.35)','rgba(217,96,154,.35)'][i];
+    var openHtml = k.open.map(function(t){ return choreRow(t, kid, false); }).join('');
+    var doneHtml = k.done.map(function(t){ return choreRow(t, kid, true); }).join('');
+    var empty = '';
+    if(!k.open.length){
+      empty = total
+        ? '<div class="all-done"><div class="big">🌟</div><div class="msg">' + esc(CHEERS[(kid.length + k.done.length) % CHEERS.length]) + '</div><div class="sub">Every chore is checked off today.</div></div>'
+        : '<div class="all-done"><div class="big">☀️</div><div class="msg">No chores today</div><div class="sub">Enjoy the free time!</div></div>';
+    }
+    return '<div class="kid" style="' + style + '">' +
+      '<div class="kid-head"><div class="avatar">' + esc(kid[0]) + '</div><div><div class="kid-name">' + esc(kid) + '</div>' +
+      '<div class="kid-count">' + (k.open.length ? (k.open.length + ' to go') : (total ? 'All done' : 'Free day')) + '</div></div>' +
+      '<div class="stars">' + STAR_SVG + k.done.length + '</div></div>' +
+      '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="chores">' + openHtml + empty + (doneHtml ? '<div class="done-label">Done today</div>' + doneHtml : '') + '</div></div>';
+  }).join('');
+  $('view-chores').innerHTML = html;
+}
+
+function choreRow(t, kid, done){
+  var meta = '';
+  if(!done && t.overdue) meta = 'From ' + dayName(t.dueIso) + ', ' + shortDate(t.dueIso);
+  var cls = 'chore' + (done ? ' done' : '') + (t.overdue && !done ? ' overdue' : '') + (state.pending[t.id] ? ' pending' : '');
+  return '<button class="' + cls + '" data-id="' + esc(t.id) + '" data-kid="' + esc(kid) + '" data-done="' + (done ? 1 : 0) + '">' +
+    '<span class="box">' + CHECK_SVG + '</span><span class="txt"><div class="title">' + esc(t.title) + '</div>' +
+    (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') + '</span></button>';
+}
+
+function toggleChore(btn){
+  var id = btn.getAttribute('data-id'), kid = btn.getAttribute('data-kid');
+  var nowDone = btn.getAttribute('data-done') !== '1';
+  var k = state.chores.kids[kid];
+  var from = nowDone ? k.open : k.done, to = nowDone ? k.done : k.open;
+  var idx = -1; for(var i = 0; i < from.length; i++){ if(from[i].id === id){ idx = i; break; } }
+  if(idx < 0) return;
+  var task = from.splice(idx, 1)[0];
+  if(nowDone){ to.unshift(task); } else { task.overdue = !!task.dueIso && task.dueIso < state.chores.today; to.push(task); }
+  state.pending[id] = true;
+  if(nowDone) celebrate(btn);
+  renderChores();
+  api({ action:'setDone', taskId:id, done:nowDone }).then(function(){
+    delete state.pending[id]; renderChores();
+    if(nowDone && !k.open.length) toast('🎉 ' + kid + ' finished every chore!');
+  }).catch(function(e){
+    delete state.pending[id];
+    // roll back
+    var j = to.indexOf(task); if(j >= 0) to.splice(j, 1); from.splice(idx, 0, task);
+    renderChores(); toast('Couldn\'t save that. Check the Wi-Fi and try again.');
+  });
+}
+
+function celebrate(el){
+  var r = el.getBoundingClientRect(); var cx = r.left + 40, cy = r.top + r.height / 2;
+  ['⭐','✨','🌟','⭐','✨','🎉'].forEach(function(e, i){
+    var s = document.createElement('div'); s.className = 'burst'; s.textContent = e;
+    var a = (i / 6) * Math.PI * 2; s.style.left = cx + 'px'; s.style.top = cy + 'px';
+    s.style.setProperty('--dx', Math.cos(a) * 110 + 'px'); s.style.setProperty('--dy', Math.sin(a) * 110 - 40 + 'px');
+    document.body.appendChild(s); setTimeout(function(){ s.remove(); }, 1100);
+  });
+}
+
+/* ---------- Calendar ---------- */
+function loadCalendar(){
+  return api({ action:'calendar', days:7 }).then(function(d){ state.cal = d; renderCalendar(); })
+    .catch(function(e){ if(e.code === 401) return unpaired(); if(!state.cal) $('view-calendar').innerHTML = errorCard('Couldn\'t load the calendar', e.message); });
+}
+
+function renderCalendar(){
+  var d = state.cal; if(!d) return;
+  var now = Date.now();
+  var cols = [];
+  for(var i = 0; i < d.days; i++){
+    var iso = addDaysIso(d.today, i);
+    var evs = d.events.filter(function(e){ return e.allDay ? (e.dateIso <= iso && e.endDateIso >= iso) : e.dateIso === iso; });
+    evs.sort(function(a, b){ if(a.allDay !== b.allDay) return a.allDay ? -1 : 1; return (a.start || '').localeCompare(b.start || ''); });
+    var label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : dayName(iso));
+    cols.push('<div class="day' + (i === 0 ? ' today' : '') + '"><div class="day-head"><div class="day-name">' + esc(label) + '</div><div class="day-num">' + esc(i < 2 ? dayName(iso) + ', ' + shortDate(iso) : shortDate(iso)) + '</div></div>' +
+      '<div class="day-events">' + (evs.length ? evs.map(function(e){
+        var past = !e.allDay && e.end && new Date(e.end).getTime() < now;
+        return '<div class="ev ' + esc(e.category) + (past ? ' past' : '') + '"><div class="ev-time">' + (e.allDay ? 'All day' : esc(fmtTime(e.start) + ' – ' + fmtTime(e.end))) + '</div><div class="ev-title">' + esc(e.title) + '</div></div>';
+      }).join('') : '<div class="day-empty">Nothing planned</div>') + '</div></div>');
+  }
+  $('view-calendar').innerHTML = cols.join('') + '<div class="legend"><span>Family</span><span class="home">Home</span></div>';
+}
+
+/* ---------- Recipes ---------- */
+function loadRecipes(){
+  if(state.recipes) return Promise.resolve();
+  return api({ action:'recipes' }).then(function(list){
+    state.recipes = list || [];
+    var cats = {}; state.recipes.forEach(function(r){ (r.categories || []).forEach(function(c){ cats[c] = 1; }); });
+    $('recCat').innerHTML = '<option value="">All categories</option>' + Object.keys(cats).sort().map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('');
+    renderRecipes();
+  }).catch(function(e){ if(e.code === 401) return unpaired(); $('recGrid').innerHTML = errorCard('Couldn\'t load recipes', e.message); });
+}
+
+function renderRecipes(){
+  var q = $('recSearch').value.trim().toLowerCase(), cat = $('recCat').value;
+  var list = (state.recipes || []).filter(function(r){
+    if(cat && (r.categories || []).indexOf(cat) < 0) return false;
+    return !q || r.name.toLowerCase().indexOf(q) >= 0;
+  });
+  list.sort(function(a, b){ return (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || a.name.localeCompare(b.name); });
+  $('recCount').textContent = list.length + ' of ' + state.recipes.length;
+  $('recGrid').innerHTML = list.length ? list.map(function(r){
+    var meta = [(r.categories || [])[0], r.total_time, r.servings].filter(Boolean).join(' · ');
+    return '<button class="rec-card" data-id="' + esc(r.id) + '"><div class="rec-img"' + (r.thumb ? ' style="background-image:url(\'' + r.thumb.replace(/'/g, '%27') + '\')"' : '') + '></div>' +
+      '<div class="rec-name">' + (r.favorite ? '♥ ' : '') + esc(r.name) + '</div><div class="rec-meta">' + esc(meta || ' ') + '</div></button>';
+  }).join('') : '<div class="day-empty" style="font-size:22px">No recipes match.</div>';
+}
+
+var openRecipe = null, recScale = 1;
+function showRecipe(id){
+  var base = (state.recipes || []).filter(function(r){ return r.id === id; })[0];
+  $('rmName').textContent = base ? base.name : 'Recipe';
+  $('rmSub').textContent = '';
+  $('rmThumb').style.backgroundImage = base && base.thumb ? 'url(\'' + base.thumb.replace(/'/g, '%27') + '\')' : '';
+  $('rmIng').innerHTML = '<div class="spin"></div>'; $('rmSteps').innerHTML = ''; $('rmNotes').textContent = '';
+  recScale = 1; markScale();
+  $('recModal').classList.add('show');
+  api({ action:'recipe', id:id }).then(function(r){ openRecipe = r; renderRecipeDetail(); })
+    .catch(function(e){ $('rmIng').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+}
+
+function markScale(){ Array.prototype.forEach.call($('rmScale').children, function(b){ b.classList.toggle('on', Number(b.getAttribute('data-x')) === recScale); }); }
+
+var FRAC = { '½':.5,'⅓':1/3,'⅔':2/3,'¼':.25,'¾':.75,'⅛':.125 };
+function fmtQty(n){
+  var whole = Math.floor(n + 1e-9), rem = n - whole, best = '', bestErr = .04;
+  [[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾'],[.125,'⅛']].forEach(function(f){ var err = Math.abs(rem - f[0]); if(err < bestErr){ bestErr = err; best = f[1]; } });
+  if(rem < .04) return String(whole);
+  if(rem > .96) return String(whole + 1);
+  if(best) return (whole ? whole + ' ' : '') + best;
+  return String(Math.round(n * 100) / 100);
+}
+function scaleLine(line, x){
+  if(x === 1) return line;
+  return line.replace(/^(\s*)(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?\s*[½⅓⅔¼¾⅛]?|[½⅓⅔¼¾⅛])/, function(m, sp, q){
+    var v = 0, s = q.trim();
+    var mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/), frac = s.match(/^(\d+)\/(\d+)$/), uni = s.match(/^(\d+(?:\.\d+)?)?\s*([½⅓⅔¼¾⅛])$/);
+    if(mixed) v = Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+    else if(frac) v = Number(frac[1]) / Number(frac[2]);
+    else if(uni) v = Number(uni[1] || 0) + FRAC[uni[2]];
+    else v = Number(s);
+    if(!v) return m;
+    return sp + fmtQty(v * x) + (/\s$/.test(q) ? ' ' : '');
+  });
+}
+
+function renderRecipeDetail(){
+  var r = openRecipe; if(!r) return;
+  $('rmSub').textContent = [r.servings, r.prep_time && ('Prep ' + r.prep_time), r.cook_time && ('Cook ' + r.cook_time), r.total_time && !r.prep_time && ('Total ' + r.total_time)].filter(Boolean).join(' · ');
+  var ing = String(r.ingredients || '').split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+  $('rmIng').innerHTML = ing.length ? ing.map(function(l){
+    var hdr = /:$/.test(l) || /^[A-Z][A-Z \-&]+$/.test(l);
+    return '<div class="ing' + (hdr ? ' hdr' : '') + '">' + esc(hdr ? l : scaleLine(l, recScale)) + '</div>';
+  }).join('') : '<div class="day-empty">No ingredients listed.</div>';
+  var steps = String(r.directions || '').split(/\r?\n+/).map(function(l){ return l.replace(/^\s*(step\s*)?\d+[\.\)]\s*/i, '').trim(); }).filter(Boolean);
+  $('rmSteps').innerHTML = steps.length ? steps.map(function(s, i){ return '<div class="step"><b>' + (i + 1) + '</b><div>' + esc(s) + '</div></div>'; }).join('') : '<div class="day-empty">No steps listed.</div>';
+  $('rmNotes').textContent = r.notes || '';
+}
+
+/* ---------- Navigation, idle reset, admin ---------- */
+function showView(v){
+  state.view = v;
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){ t.classList.toggle('active', t.getAttribute('data-view') === v); });
+  Array.prototype.forEach.call(document.querySelectorAll('.view'), function(el){ el.classList.toggle('active', el.id === 'view-' + v); });
+  if(v === 'recipes') loadRecipes();
+  if(v === 'calendar' && !state.cal) loadCalendar();
+}
+
+var idleTimer;
+function bumpIdle(){
+  $('dim').classList.remove('on');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function(){
+    $('recModal').classList.remove('show');
+    if(state.view !== 'chores') showView('chores');
+    tickClock();
+  }, IDLE_RESET_MS);
+}
+
+function unpaired(){
+  $('board').style.display = 'none';
+  $('pairScreen').style.display = 'flex';
+  $('pairErr').textContent = state.key ? 'That key isn\'t valid any more. Paste a new one.' : '';
+}
+
+function bindAdmin(){
+  var hs = $('adminHotspot'), holdTimer;
+  var start = function(){ holdTimer = setTimeout(function(){ openAdmin(); }, 3000); };
+  var stop = function(){ clearTimeout(holdTimer); };
+  hs.addEventListener('touchstart', start, { passive:true }); hs.addEventListener('touchend', stop); hs.addEventListener('touchcancel', stop);
+  hs.addEventListener('mousedown', start); hs.addEventListener('mouseup', stop); hs.addEventListener('mouseleave', stop);
+  $('admClose').onclick = function(){ $('admin').classList.remove('show'); };
+  $('admReload').onclick = function(){ location.reload(); };
+  $('admSettings').onclick = function(){ if(Native && Native.openSettings) Native.openSettings(); else toast('Only works inside the wall-screen app.'); };
+  $('admHome').onclick = function(){ if(Native && Native.exitToLauncher) Native.exitToLauncher(); else toast('Only works inside the wall-screen app.'); };
+  $('admUnpair').onclick = function(){
+    try{ localStorage.removeItem(KEY_STORE); }catch(e){}
+    state.key = null; $('admin').classList.remove('show'); unpaired();
+  };
+}
+function openAdmin(){
+  var since = state.lastOk ? Math.round((Date.now() - state.lastOk) / 1000) + 's ago' : 'not yet';
+  $('adminInfo').textContent = 'Last sync ' + since + '. ' + (Native ? 'Running in the wall-screen app.' : 'Running in a browser.');
+  $('admin').classList.add('show');
+}
+
+function startBoard(){
+  $('pairScreen').style.display = 'none';
+  $('board').style.display = 'flex';
+  $('view-chores').innerHTML = '<div class="spin"></div>';
+  loadChores(); loadCalendar();
+}
+
+function init(){
+  tickClock(); setInterval(tickClock, 15 * 1000);
+  bindAdmin();
+
+  document.querySelector('.tabs').addEventListener('click', function(e){
+    var t = e.target.closest('.tab'); if(t) showView(t.getAttribute('data-view'));
+  });
+  $('view-chores').addEventListener('click', function(e){
+    var b = e.target.closest('.chore'); if(b && !b.classList.contains('pending')) toggleChore(b);
+  });
+  $('recGrid').addEventListener('click', function(e){ var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id')); });
+  $('recSearch').addEventListener('input', renderRecipes);
+  $('recCat').addEventListener('change', renderRecipes);
+  $('rmClose').onclick = function(){ $('recModal').classList.remove('show'); };
+  $('recModal').addEventListener('click', function(e){ if(e.target.id === 'recModal') $('recModal').classList.remove('show'); });
+  $('rmScale').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; recScale = Number(b.getAttribute('data-x')); markScale(); renderRecipeDetail(); });
+  ['touchstart','mousedown','keydown'].forEach(function(ev){ document.addEventListener(ev, bumpIdle, { passive:true }); });
+
+  $('pairBtn').onclick = function(){
+    var k = $('pairInput').value.trim().replace(/^.*[#&]k=/, '');
+    if(k.length < 20){ $('pairErr').textContent = 'That doesn\'t look like a board key.'; return; }
+    state.key = k;
+    api({ action:'ping' }).then(function(){
+      try{ localStorage.setItem(KEY_STORE, k); }catch(e){}
+      startBoard();
+    }).catch(function(e){ $('pairErr').textContent = e.code === 401 ? 'That key wasn\'t accepted.' : ('Couldn\'t reach the server: ' + e.message); });
+  };
+
+  state.key = readKey();
+  if(!state.key){ unpaired(); }
+  else { startBoard(); }
+
+  setInterval(function(){ if(state.key && !document.hidden) loadChores(); }, CHORE_REFRESH_MS);
+  setInterval(function(){ if(state.key && !document.hidden) loadCalendar(); }, CAL_REFRESH_MS);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && state.key){ loadChores(); } });
+  // Full reload once a night (~3am) so the screen picks up new versions of this page.
+  var loadedOn = centralParts().day;
+  setInterval(function(){ if(centralHour() === 3 && centralParts().day !== loadedOn) location.reload(); }, 10 * 60 * 1000);
+  bumpIdle();
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+name: Build wall screen app (APK)
+
+on:
+  push:
+    paths:
+      - 'wall-screen-app/**'
+      - '.github/workflows/wall-screen-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        run: bash wall-screen-app/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FamilyBoard-apk
+          path: wall-screen-app/out/FamilyBoard.apk
+      - name: Publish to the "family-board-app" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view family-board-app >/dev/null 2>&1 || \
+            gh release create family-board-app --title "Family Board wall-screen app" \
+              --notes "Android launcher app for the kitchen wall screen. Install with adb; see wall-screen-app/README.md." \
+              --target "${GITHUB_SHA}" --prerelease
+          gh release upload family-board-app wall-screen-app/out/FamilyBoard.apk --clobber

@@ -1,0 +1,238 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+/* family-board — backend for the kids' wall display (family-board.html).
+   The wall screen can't do a Google sign-in, so instead of a user JWT it sends
+   a long random device key (x-board-key). We store only its SHA-256 hash in
+   public.board_keys (RLS on, no policies = service role only). To revoke a
+   screen, delete its row.
+
+   What a board key can do (deliberately narrow):
+   - read open + done-today chores: HubSpot tasks owned by David that are tagged
+     for a kid (Kid property, or a "Name:" title prefix as a fallback)
+   - mark one of THOSE chores done / not done
+   - read Ashley's recipes (read-only)
+   - read the next 7 days of Family (Sage/Basil) and Home (Tangerine) colored
+     events from Ashley's primary Google Calendar, never private ones */
+
+// Deployed copy has the real values inline (same as hubspot-tasks); kept out of this public repo.
+const HUBSPOT_TOKEN = "__HUBSPOT_TOKEN__";
+const DAVID_OWNER_ID = "46343310";
+const ASHLEY_USER_ID = "badbee59-b4e3-4ee2-842b-14c7417a51d0";
+const GOOGLE_CLIENT_ID = "__GOOGLE_CLIENT_ID__";
+const GOOGLE_CLIENT_SECRET = "__GOOGLE_CLIENT_SECRET__";
+const KIDS = ["Anthony", "Daniel", "Arabelle"];
+const TZ = "America/Chicago";
+const CAL_COLORS: Record<string, string> = { "2": "family", "10": "family", "6": "home" };
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-board-key",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+async function sha256Hex(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function keyIsValid(key: string) {
+  if (!key || key.length < 20) return false;
+  const { data } = await admin.from("board_keys").select("key_hash").eq("key_hash", await sha256Hex(key)).maybeSingle();
+  return !!data;
+}
+
+/* ---- Central-time day math (handles CST/CDT, unlike a fixed -05:00) ---- */
+function centralToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function centralOffset(dateStr: string): string {
+  const probe = new Date(dateStr + "T12:00:00Z");
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" })
+    .formatToParts(probe).find((p) => p.type === "timeZoneName")?.value || "GMT-6";
+  const m = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+  if (!m) return "-06:00";
+  return `${m[1]}${m[2].padStart(2, "0")}:${m[3] || "00"}`;
+}
+const dayStartMs = (d: string) => new Date(`${d}T00:00:00${centralOffset(d)}`).getTime();
+const dayEndMs = (d: string) => new Date(`${d}T23:59:59.999${centralOffset(d)}`).getTime();
+function centralDate(raw?: string | null): string | null {
+  if (!raw) return null;
+  const d = new Date(/^\d+$/.test(raw) ? Number(raw) : raw);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+function addDays(d: string, n: number) {
+  const x = new Date(d + "T12:00:00Z");
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+
+/* ---- HubSpot ---- */
+const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid"];
+async function hsSearch(filters: unknown[], maxPages = 5) {
+  const out: any[] = [];
+  let after: string | undefined;
+  for (let p = 0; p < maxPages; p++) {
+    const body: any = { filterGroups: [{ filters }], properties: TASK_PROPS, limit: 100 };
+    if (after) body.after = after;
+    const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks/search", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`HubSpot ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const d = await r.json();
+    out.push(...(d.results || []));
+    after = d.paging?.next?.after;
+    if (!after) break;
+  }
+  return out;
+}
+const PREFIX_RE = new RegExp(`^\\s*(${KIDS.join("|")})\\s*[:\\-–—]\\s*`, "i");
+function kidOf(props: any): { kid: string; title: string } | null {
+  const subject = String(props?.hs_task_subject || "").trim();
+  const tagged = KIDS.find((k) => k.toLowerCase() === String(props?.kid || "").toLowerCase());
+  const m = subject.match(PREFIX_RE);
+  if (tagged) return { kid: tagged, title: m && m[1].toLowerCase() === tagged.toLowerCase() ? subject.replace(PREFIX_RE, "") : subject };
+  if (m) {
+    const kid = KIDS.find((k) => k.toLowerCase() === m[1].toLowerCase())!;
+    return { kid, title: subject.replace(PREFIX_RE, "") || subject };
+  }
+  return null;
+}
+
+async function getChores() {
+  const today = centralToday();
+  const owner = { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID };
+  const [open, done] = await Promise.all([
+    hsSearch([owner, { propertyName: "hs_task_status", operator: "NEQ", value: "COMPLETED" },
+      { propertyName: "hs_timestamp", operator: "LTE", value: String(dayEndMs(today)) }]),
+    hsSearch([owner, { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
+      { propertyName: "hs_task_completion_date", operator: "BETWEEN", value: String(dayStartMs(today)), highValue: String(dayEndMs(today)) }], 2),
+  ]);
+  const kids: Record<string, { open: any[]; done: any[] }> = {};
+  KIDS.forEach((k) => (kids[k] = { open: [], done: [] }));
+  const add = (t: any, isDone: boolean) => {
+    const k = kidOf(t.properties);
+    if (!k) return;
+    const dueIso = centralDate(t.properties?.hs_timestamp);
+    kids[k.kid][isDone ? "done" : "open"].push({
+      id: t.id, title: k.title, dueIso, overdue: !isDone && !!dueIso && dueIso < today,
+      _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0,
+    });
+  };
+  open.forEach((t) => add(t, false));
+  done.forEach((t) => add(t, true));
+  // Client-side sort (the Search API's sorts param 500s on tasks): overdue first, then by due time.
+  for (const k of KIDS) {
+    for (const list of [kids[k].open, kids[k].done]) {
+      list.sort((a, b) => a._ts - b._ts);
+      list.forEach((t) => delete t._ts);
+    }
+  }
+  return { today, kids };
+}
+
+async function setChoreDone(taskId: string, done: boolean) {
+  if (!/^\d+$/.test(String(taskId || ""))) return json({ error: "Bad taskId" }, 400);
+  const r = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}?properties=${TASK_PROPS.join(",")}`, {
+    headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}` },
+  });
+  if (!r.ok) return json({ error: "Task not found" }, 404);
+  const t = await r.json();
+  if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID || !kidOf(t.properties)) {
+    return json({ error: "Not a kids' chore" }, 403);
+  }
+  const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ properties: { hs_task_status: done ? "COMPLETED" : "NOT_STARTED" } }),
+  });
+  if (!p.ok) return json({ error: `HubSpot ${p.status}: ${(await p.text()).slice(0, 200)}` }, 502);
+  return json({ success: true });
+}
+
+/* ---- Recipes (read-only) ---- */
+async function getRecipes() {
+  const { data, error } = await admin.from("recipes")
+    .select("id,name,categories,favorite,rating,total_time,servings,thumb")
+    .eq("user_id", ASHLEY_USER_ID).order("name").range(0, 1999);
+  if (error) throw error;
+  return data || [];
+}
+async function getRecipe(id: string) {
+  const { data, error } = await admin.from("recipes")
+    .select("id,name,categories,ingredients,directions,notes,servings,prep_time,cook_time,total_time,thumb")
+    .eq("user_id", ASHLEY_USER_ID).eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/* ---- Family/Home calendar ---- */
+async function getCalendar(days = 7) {
+  const { data: row } = await admin.from("google_tokens").select("refresh_token").eq("user_id", ASHLEY_USER_ID).maybeSingle();
+  if (!row?.refresh_token) throw new Error("No calendar connection on file. Sign in to the planner once to reconnect.");
+  const tr = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: row.refresh_token, grant_type: "refresh_token" }),
+  });
+  if (!tr.ok) throw new Error("Google token refresh failed");
+  const { access_token } = await tr.json();
+  const today = centralToday();
+  const last = addDays(today, days - 1);
+  const params = new URLSearchParams({
+    timeMin: new Date(dayStartMs(today)).toISOString(),
+    timeMax: new Date(dayEndMs(last)).toISOString(),
+    singleEvents: "true", orderBy: "startTime", maxResults: "250", timeZone: TZ,
+  });
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+    headers: { Authorization: `Bearer ${access_token}` },
+  });
+  if (!r.ok) throw new Error(`Google Calendar ${r.status}`);
+  const d = await r.json();
+  const events = (d.items || [])
+    .filter((e: any) => e.status !== "cancelled" && CAL_COLORS[String(e.colorId || "")])
+    .filter((e: any) => e.visibility !== "private" && e.visibility !== "confidential")
+    .map((e: any) => {
+      const allDay = !!e.start?.date;
+      return {
+        title: e.summary || "Untitled",
+        category: CAL_COLORS[String(e.colorId)],
+        allDay,
+        dateIso: allDay ? e.start.date : centralDate(e.start?.dateTime),
+        endDateIso: allDay ? addDays(e.end?.date || e.start.date, -1) : centralDate(e.end?.dateTime),
+        start: e.start?.dateTime || null,
+        end: e.end?.dateTime || null,
+        location: e.location || "",
+      };
+    });
+  return { today, days, events };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (!(await keyIsValid(req.headers.get("x-board-key") || ""))) return json({ error: "Not authorized" }, 401);
+  let action = "";
+  try {
+    const body = await req.json().catch(() => ({}));
+    action = String(body.action || "");
+    if (action === "ping") return json({ ok: true });
+    if (action === "chores") return json(await getChores());
+    if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
+    if (action === "recipes") return json(await getRecipes());
+    if (action === "recipe") return json(await getRecipe(String(body.id || "")));
+    if (action === "calendar") return json(await getCalendar(Math.min(14, Math.max(1, Number(body.days) || 7))));
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    console.error(`family-board error [${action}]`, e);
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});
