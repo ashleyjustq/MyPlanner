@@ -187,6 +187,9 @@
   .hist-date{font-size:14px;color:var(--muted);font-weight:600;margin:0 16px;white-space:nowrap;}
   .hist-pts{font-family:'Inter',sans-serif;font-weight:800;font-size:17px;color:var(--family);width:56px;text-align:right;}
   .hist-pts.neg{color:var(--overdue);}
+  .hist-row.missed .hist-title{color:var(--muted);}
+  .hist-pts.miss{color:var(--overdue);font-size:13px;text-transform:uppercase;letter-spacing:.06em;width:70px;}
+  .pt-missed{font-size:13px;font-weight:700;color:var(--overdue);margin-top:6px;}
 
   /* ---- Calendar ---- */
   #view-calendar{flex-direction:column;}
@@ -376,7 +379,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12i'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-12j'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -604,7 +607,8 @@ function renderPoints(){
     return '<div class="pt-kid" style="' + kidStyle(kid) + '"><div class="pt-head"><div class="avatar">' + esc(kid[0]) + '</div><div class="kid-name">' + esc(kid) + '</div>' +
       (k.week ? '<span class="pt-week">+' + k.week + ' this week</span>' : '') + '</div>' +
       '<div class="pt-total">' + k.total + '<small>pts</small></div><div class="pt-next">' + esc(nextTxt) + '</div>' +
-      '<div class="pt-bar"><i style="width:' + pct + '%"></i></div></div>';
+      '<div class="pt-bar"><i style="width:' + pct + '%"></i></div>' +
+      (k.missedWeek ? '<div class="pt-missed">Missed ' + k.missedWeek + (k.missedWeek === 1 ? ' chore' : ' chores') + ' this week</div>' : '') + '</div>';
   }).join('');
   var shopHtml = rewards.length ? rewards.map(function(r){
     var who = KIDS.filter(function(kid){ return (d.kids[kid] || {}).total >= r.points; });
@@ -615,12 +619,13 @@ function renderPoints(){
   }).join('') : '<div style="color:var(--muted);padding:0 6px 12px">No rewards set up yet.</div>';
   var hist = (d.history || []).slice(0, 12);
   var histHtml = hist.length ? hist.map(function(h){
-    return '<div class="hist-row" style="' + kidStyle(h.kid) + '"><span class="mini">' + esc(h.kid[0]) + '</span><span class="hist-title">' + esc(h.title) + '</span>' +
-      '<span class="hist-date">' + esc(shortDate(h.dateIso)) + '</span><span class="hist-pts' + (h.points < 0 ? ' neg' : '') + '">' + (h.points > 0 ? '+' : '') + h.points + '</span></div>';
+    return '<div class="hist-row' + (h.missed ? ' missed' : '') + '" style="' + kidStyle(h.kid) + '"><span class="mini">' + esc(h.kid[0]) + '</span><span class="hist-title">' + esc(h.title) + '</span>' +
+      '<span class="hist-date">' + esc(shortDate(h.dateIso)) + '</span>' +
+      (h.missed ? '<span class="hist-pts miss">Missed</span>' : '<span class="hist-pts' + (h.points < 0 ? ' neg' : '') + '">' + (h.points > 0 ? '+' : '') + h.points + '</span>') + '</div>';
   }).join('') : '<div style="color:var(--muted)">No points yet. Finish a chore that has points to start earning!</div>';
   $('view-points').innerHTML = '<div class="pt-kids">' + kidsHtml + '</div>' +
     '<div class="pt-card"><h3>Reward shop</h3><div class="shop">' + shopHtml + '</div></div>' +
-    '<div class="pt-card"><h3>Recent points</h3>' + histHtml + '</div>';
+    '<div class="pt-card"><h3>Recent activity</h3>' + histHtml + '</div>';
 }
 
 /* ---------- Weather (from the "Weather for Oklahoma City" calendar) ---------- */

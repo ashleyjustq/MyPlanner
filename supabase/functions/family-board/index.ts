@@ -137,7 +137,15 @@ async function getChores() {
       _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0,
     });
   };
-  open.forEach((t) => add(t, false));
+  // Kids' chores are day-only: anything still open from an earlier day is "missed". Mark it
+  // Deferred in HubSpot (kept as a record, out of the overdue list) and leave it off the board.
+  const missed = open.filter((t) => {
+    const due = centralDate(t.properties?.hs_timestamp);
+    return kidOf(t.properties) && !!due && due < today;
+  });
+  if (missed.length) await markMissed(missed.map((t) => t.id)).catch((e) => console.error("markMissed", e));
+  const missedIds = new Set(missed.map((t) => t.id));
+  open.filter((t) => !missedIds.has(t.id)).forEach((t) => add(t, false));
   done.forEach((t) => add(t, true));
   // Routines: a kid task whose notes list 2+ lines is a checklist; ticks are kept per day.
   const routineIds: string[] = [];
@@ -161,6 +169,22 @@ async function getChores() {
   return { today, kids };
 }
 
+async function markMissed(ids: string[]) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks/batch/update", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: ids.slice(i, i + 100).map((id) => ({ id, properties: { hs_task_status: "DEFERRED" } })) }),
+    });
+    if (!r.ok) throw new Error(`HubSpot ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  }
+}
+// A kid task can only be checked off on the day it's due.
+function dueBeforeToday(props: any) {
+  const due = centralDate(props?.hs_timestamp);
+  return !!kidOf(props) && !!due && due < centralToday();
+}
+
 /* ---- Points: "Kid - Points" (kid__points) on completed kid tasks. A bonus is a completed
    task whose title is the reason; a redemption is one with negative points. ---- */
 function pointsOf(props: any): number | null {
@@ -174,8 +198,8 @@ async function getPoints() {
     { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
     { propertyName: "kid__points", operator: "HAS_PROPERTY" },
   ], 20);
-  const kids: Record<string, { total: number; week: number }> = {};
-  KIDS.forEach((k) => (kids[k] = { total: 0, week: 0 }));
+  const kids: Record<string, { total: number; week: number; missedWeek: number }> = {};
+  KIDS.forEach((k) => (kids[k] = { total: 0, week: 0, missedWeek: 0 }));
   // Week = Monday through today, Central time.
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const weekStart = addDays(today, -((dow + 6) % 7));
@@ -185,9 +209,25 @@ async function getPoints() {
     const pts = pointsOf(t.properties);
     if (!k || pts === null || pts === 0) continue;
     const dateIso = centralDate(t.properties?.hs_task_completion_date) || centralDate(t.properties?.hs_timestamp) || today;
+    // Earned chore points only count when finished on the day it was due (negatives always count).
+    const dueIso = centralDate(t.properties?.hs_timestamp);
+    if (pts > 0 && dueIso && dateIso > dueIso) continue;
     kids[k.kid].total += pts;
     if (dateIso >= weekStart && pts > 0) kids[k.kid].week += pts;
     history.push({ title: k.title, kid: k.kid, points: pts, dateIso, _ts: new Date(t.properties?.hs_task_completion_date || t.properties?.hs_timestamp || 0).getTime() || 0 });
+  }
+  // Missed = kid tasks marked Deferred (see markMissed), last 14 days.
+  const missedRows = await hsSearch([
+    { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+    { propertyName: "hs_task_status", operator: "EQ", value: "DEFERRED" },
+    { propertyName: "hs_timestamp", operator: "GTE", value: String(dayStartMs(addDays(today, -14))) },
+  ], 5).catch(() => []);
+  for (const t of missedRows) {
+    const k = kidOf(t.properties);
+    const dueIso = centralDate(t.properties?.hs_timestamp);
+    if (!k || !dueIso) continue;
+    if (dueIso >= weekStart) kids[k.kid].missedWeek++;
+    history.push({ title: k.title, kid: k.kid, points: 0, missed: true, dateIso: dueIso, _ts: dayEndMs(dueIso) });
   }
   history.sort((a, b) => b._ts - a._ts);
   history.forEach((h) => delete h._ts);
@@ -216,6 +256,7 @@ async function setStep(taskId: string, step: number, done: boolean) {
   if (!r.ok) return json({ error: "Task not found" }, 404);
   const t = await r.json();
   if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID || !kidOf(t.properties)) return json({ error: "Not a family-board routine" }, 403);
+  if (dueBeforeToday(t.properties)) return json({ error: "That routine was due on an earlier day" }, 409);
   const steps = stepsOf(t.properties?.hs_task_body);
   if (!steps || step >= steps.length) return json({ error: "No such step" }, 400);
   const today = centralToday();
@@ -249,6 +290,7 @@ async function setChoreDone(taskId: string, done: boolean) {
   if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID) {
     return json({ error: "Not a family-board task" }, 403);
   }
+  if (dueBeforeToday(t.properties)) return json({ error: "That chore was due on an earlier day" }, 409);
   const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
