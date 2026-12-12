@@ -19,7 +19,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - read this week's planner shopping list, add or remove an item, and tick items off
    - read YouVersion's verse of the day (NLT), cached once a day in planner_data "board_votd"
    - read the family prayer wall and gratitude list; add a heart to a gratitude entry or a
-     prayer to a request (counters only: each tap adds one)
+     prayer to a request (counters only: each tap adds one), and add a new prayer request or
+     gratitude entry tagged with the family member who picked their name on the screen
    A signed-in planner user (Ashley or David, Supabase JWT) can also use the faith actions:
    read, add, mark answered and remove prayers and gratitude entries; Ashley can also list
    David's kid-tagged tasks and create new ones (owner David, Home, Kid, Kid - Points). */
@@ -434,6 +435,7 @@ async function faithAction(action: string, body: any, who: string | null) {
   await writeList(key, list.slice(0, 200));
   return json(await getFaith());
 }
+const FAMILY = ["Ashley", "David", ...KIDS];
 const FAITH_ACTIONS = new Set(["kidTasks", "kidCreate", "faith", "verse", "prayerAdd", "prayerAnswered", "prayerDel", "gratAdd", "gratDel", "gratHeart", "prayerPray"]);
 
 /* ---- Kids' chores from the planner (Ashley signed in): list David's kid-tagged tasks and
@@ -719,7 +721,9 @@ Deno.serve(async (req) => {
         const to = /^\d{4}-\d\d-\d\d$/.test(String(body.toIso)) ? String(body.toIso) : addDays(centralToday(), 30);
         return json({ today: centralToday(), tasks: await listKidTasks(from, to) });
       }
-      return await faithAction(action, body, who);
+      // Adding from the planner: "From" can name another family member (a kid told Ashley).
+      const from = (action === "prayerAdd" || action === "gratAdd") ? FAMILY.find((n) => n.toLowerCase() === String(body.by || "").toLowerCase()) : null;
+      return await faithAction(action, body, from || who);
     }
     if (action === "ping") return json({ ok: true });
     if (action === "chores") return json(await getChores());
@@ -738,6 +742,12 @@ Deno.serve(async (req) => {
     if (action === "verse") return json(await getVerse(!!body.refresh));
     if (action === "faith") return json(await getFaith());
     if (action === "gratHeart" || action === "prayerPray") return await faithAction(action, body, null);
+    if (action === "prayerAdd" || action === "gratAdd") {
+      // No sign-in on the wall screen: whoever adds picks their name, which becomes "Added by".
+      const by = FAMILY.find((n) => n.toLowerCase() === String(body.by || "").toLowerCase());
+      if (!by) return json({ error: "Pick who is adding this" }, 400);
+      return await faithAction(action, body, by);
+    }
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
     console.error(`family-board error [${action}]`, e);
