@@ -27,6 +27,10 @@ const TZ = "America/Chicago";
 // Same color scheme as the planner: Sage/Basil = family, Tangerine = home, Lavender/Grape = church.
 const CAL_COLORS: Record<string, string> = { "2": "family", "10": "family", "6": "home", "1": "church", "3": "church" };
 const SKIP_EVENT_TYPES = new Set(["focusTime", "outOfOffice", "workingLocation"]);
+// "Weather for Oklahoma City" calendar (weather-in-calendar.com): one all-day event per day, titled "<icon> <temp>°".
+const WEATHER_CAL_ID = "m44vgqplt2gheje652stiobrekk6ffne@import.calendar.google.com";
+// That calendar only carries one temperature (the high), so lows come from Open-Meteo for the same city.
+const WEATHER_LAT = 35.4676, WEATHER_LON = -97.5164;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -202,6 +206,7 @@ async function getCalendar(days = 7) {
   });
   if (!r.ok) throw new Error(`Google Calendar ${r.status}`);
   const d = await r.json();
+  const weather = await getWeather(access_token, params, today, days).catch((e) => { console.error("weather", e); return {}; });
   const events = (d.items || [])
     .filter((e: any) => e.status !== "cancelled" && CAL_COLORS[String(e.colorId || "")])
     .filter((e: any) => e.visibility !== "private" && e.visibility !== "confidential")
@@ -219,7 +224,33 @@ async function getCalendar(days = 7) {
         location: e.location || "",
       };
     });
-  return { today, days, events };
+  return { today, days, events, weather };
+}
+
+async function getWeather(accessToken: string, params: URLSearchParams, today: string, days: number) {
+  const out: Record<string, { icon: string; high: number | null; low: number | null; summary: string }> = {};
+  const [cal, om] = await Promise.all([
+    fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(WEATHER_CAL_ID)}/events?${params}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).then((r) => (r.ok ? r.json() : { items: [] })),
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${WEATHER_LAT}&longitude=${WEATHER_LON}` +
+      `&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=${encodeURIComponent(TZ)}&forecast_days=${Math.min(16, days + 1)}`)
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  for (const e of cal.items || []) {
+    const date = e.start?.date;
+    if (!date) continue;
+    const m = String(e.summary || "").match(/^\s*(\S+)\s+(-?\d+)\s*°/u);
+    const summary = String(e.description || "").split("\n")[0].replace(/^\S+\s+/u, "").trim();
+    out[date] = { icon: m ? m[1] : "", high: m ? Number(m[2]) : null, low: null, summary };
+  }
+  const dates: string[] = om?.daily?.time || [];
+  dates.forEach((date, i) => {
+    const lo = om.daily.temperature_2m_min?.[i], hi = om.daily.temperature_2m_max?.[i];
+    if (!out[date]) out[date] = { icon: "", high: hi != null ? Math.round(hi) : null, low: null, summary: "" };
+    if (lo != null) out[date].low = Math.round(lo);
+  });
+  return out;
 }
 
 Deno.serve(async (req) => {
