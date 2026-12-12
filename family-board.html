@@ -137,6 +137,20 @@
   .chore .pts{position:absolute;right:10px;top:50%;margin-top:-14px;height:28px;line-height:28px;padding:0 10px;border-radius:99px;
     background:#FFF7E0;color:#B07A00;font-family:'Inter',sans-serif;font-weight:800;font-size:15px;}
   .chore.has-pts{padding-right:64px;}
+  .chore.routine{cursor:default;}
+  .chore.routine .box{top:22px;margin-top:0;}
+  .chore.routine .pts{top:16px;margin-top:0;}
+  .rsteps{margin-top:8px;}
+  .chores > *{flex:none;}
+  .rstep{position:relative;padding:7px 8px 7px 34px;margin-left:-6px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.25;cursor:pointer;}
+  .rstep + .rstep{margin-top:2px;}
+  .rstep:active{background:rgba(0,0,0,.04);}
+  .rstep .rsbox{position:absolute;left:6px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:2.5px solid var(--kid-color);background:#fff;}
+  .rstep.on{color:var(--muted);text-decoration:line-through;}
+  .rstep.on .rsbox{background:var(--kid-color);}
+  .rstep.on .rsbox svg{display:block;}
+  .rstep .rsbox svg{display:none;width:13px;height:13px;color:#fff;position:absolute;left:2px;top:2px;}
+  .rstep.busy{opacity:.5;pointer-events:none;}
   .chore.done .pts{height:22px;line-height:22px;margin-top:-11px;font-size:13px;}
 
   /* ---- Points ---- */
@@ -362,7 +376,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12h'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-12i'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -494,10 +508,18 @@ function choreRow(t, kid, done){
   var meta = '';
   if(!done && t.overdue) meta = 'From ' + dayName(t.dueIso) + ', ' + shortDate(t.dueIso);
   var hasPts = kid !== 'David' && t.points;
-  var cls = 'chore' + (done ? ' done' : '') + (t.overdue && !done ? ' overdue' : '') + (state.pending[t.id] ? ' pending' : '') + (hasPts ? ' has-pts' : '');
+  var routine = !done && t.steps && t.steps.length;
+  if(routine){
+    var n = 0; t.steps.forEach(function(st){ if(st.done) n++; });
+    meta = n + ' of ' + t.steps.length + ' done' + (meta ? ' · ' + meta : '');
+  }
+  var cls = 'chore' + (done ? ' done' : '') + (t.overdue && !done ? ' overdue' : '') + (state.pending[t.id] ? ' pending' : '') + (hasPts ? ' has-pts' : '') + (routine ? ' routine' : '');
   return '<div role="button" class="' + cls + '" data-id="' + esc(t.id) + '" data-kid="' + esc(kid) + '" data-done="' + (done ? 1 : 0) + '">' +
     '<span class="box">' + CHECK_SVG + '</span><div class="txt"><div class="title">' + esc(t.title) + '</div>' +
-    (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') + '</div>' +
+    (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
+    (routine ? '<div class="rsteps">' + t.steps.map(function(st, i){
+      return '<div class="rstep' + (st.done ? ' on' : '') + (state.pending[t.id + ':' + i] ? ' busy' : '') + '" data-i="' + i + '"><span class="rsbox">' + CHECK_SVG + '</span>' + esc(st.text) + '</div>';
+    }).join('') + '</div>' : '') + '</div>' +
     (hasPts ? '<span class="pts">' + (t.points > 0 ? '+' : '') + esc(t.points) + '</span>' : '') + '</div>';
 }
 
@@ -522,6 +544,32 @@ function toggleChore(btn){
     // roll back
     var j = to.indexOf(task); if(j >= 0) to.splice(j, 1); from.splice(idx, 0, task);
     renderChores(); toast('Couldn\'t save that. Check the Wi-Fi and try again.');
+  });
+}
+
+// Routine step: tick it; when the last step is ticked the backend completes the task (points earned).
+function toggleStep(row, i){
+  var id = row.getAttribute('data-id'), kid = row.getAttribute('data-kid');
+  var k = state.chores.kids[kid], task = null;
+  for(var j = 0; j < k.open.length; j++){ if(k.open[j].id === id){ task = k.open[j]; break; } }
+  if(!task || !task.steps || !task.steps[i] || state.pending[id + ':' + i]) return;
+  var nowDone = !task.steps[i].done;
+  task.steps[i].done = nowDone;
+  state.pending[id + ':' + i] = true;
+  renderChores();
+  api({ action:'setStep', taskId:id, step:i, done:nowDone }).then(function(d){
+    delete state.pending[id + ':' + i];
+    if(d && d.completed){
+      var idx = k.open.indexOf(task); if(idx >= 0) k.open.splice(idx, 1);
+      k.done.unshift(task);
+      var el = document.querySelector('.chore[data-id="' + id + '"]'); if(el) celebrate(el);
+      toast('🎉 ' + kid + ' finished ' + task.title + (task.points ? '! +' + task.points + ' points' : '!'));
+    }
+    renderChores();
+  }).catch(function(){
+    delete state.pending[id + ':' + i];
+    task.steps[i].done = !nowDone; renderChores();
+    toast('Couldn\'t save that. Check the Wi-Fi and try again.');
   });
 }
 
@@ -890,7 +938,9 @@ function init(){
     var t = e.target.closest('.tab'); if(t) showView(t.getAttribute('data-view'));
   });
   $('view-chores').addEventListener('click', function(e){
-    var b = e.target.closest('.chore'); if(b && !b.classList.contains('pending')) toggleChore(b);
+    var st = e.target.closest('.rstep'), b = e.target.closest('.chore');
+    if(st && b){ toggleStep(b, Number(st.getAttribute('data-i'))); return; }
+    if(b && !b.classList.contains('pending') && !b.classList.contains('routine')) toggleChore(b);
   });
   $('recScroll').addEventListener('click', function(e){
     if(e.target.closest('#recMoreBtn')){ state.recLimit += REC_PAGE; renderRecipes(); return; }

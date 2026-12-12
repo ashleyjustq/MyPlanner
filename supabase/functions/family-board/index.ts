@@ -10,7 +10,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    What a board key can do (deliberately narrow):
    - read open + done-today tasks owned by David: kids' chores (Kid property, or a
      "Name:" title prefix as a fallback) and David's own tasks (no Kid)
-   - mark one of David's tasks done / not done
+   - mark one of David's tasks done / not done, and tick routine steps (kept in board_routine_checks)
    - read Ashley's recipes (read-only)
    - read the next 7 days of Family (Sage/Basil), Home (Tangerine) and Church
      (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones
@@ -83,7 +83,7 @@ function addDays(d: string, n: number) {
 }
 
 /* ---- HubSpot ---- */
-const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points"];
+const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points", "hs_task_body"];
 async function hsSearch(filters: unknown[], maxPages = 5) {
   const out: any[] = [];
   let after: string | undefined;
@@ -133,11 +133,24 @@ async function getChores() {
     const dueIso = centralDate(t.properties?.hs_timestamp);
     kids[k.kid][isDone ? "done" : "open"].push({
       id: t.id, title: k.title, dueIso, overdue: !isDone && !!dueIso && dueIso < today, points: pointsOf(t.properties),
+      steps: k.kid !== "David" ? stepsOf(t.properties?.hs_task_body) : null,
       _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0,
     });
   };
   open.forEach((t) => add(t, false));
   done.forEach((t) => add(t, true));
+  // Routines: a kid task whose notes list 2+ lines is a checklist; ticks are kept per day.
+  const routineIds: string[] = [];
+  for (const k of KIDS) for (const list of [kids[k].open, kids[k].done]) for (const t of list) if (t.steps) routineIds.push(t.id);
+  if (routineIds.length) {
+    const { data: checks } = await admin.from("board_routine_checks").select("task_id,steps").eq("day", today).in("task_id", routineIds);
+    const ticked: Record<string, number[]> = {};
+    (checks || []).forEach((c: any) => (ticked[c.task_id] = c.steps || []));
+    for (const k of KIDS) {
+      kids[k].open.forEach((t) => (t.steps = t.steps?.map((text: string, i: number) => ({ text, done: (ticked[t.id] || []).includes(i) })) || null));
+      kids[k].done.forEach((t) => (t.steps = t.steps?.map((text: string) => ({ text, done: true })) || null));
+    }
+  }
   // Client-side sort (the Search API's sorts param 500s on tasks): overdue first, then by due time.
   for (const k of PEOPLE) {
     for (const list of [kids[k].open, kids[k].done]) {
@@ -184,6 +197,46 @@ async function getPoints() {
     .map((r: any) => ({ name: String(r.name), points: Number(r.points), emoji: String(r.emoji || "🎁") }))
     .sort((a: any, b: any) => a.points - b.points);
   return { today, weekStart, kids, history: history.slice(0, 25), rewards };
+}
+
+/* ---- Routines: checklist steps come from the task's notes, one step per line ---- */
+function stepsOf(body?: string | null): string[] | null {
+  if (!body) return null;
+  const text = String(body)
+    .replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|li|div|h\d)>/gi, "\n").replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const lines = text.split(/\n+/).map((l) => l.replace(/^\s*(?:[-*•▪◦]|\d+[.)]|\[\s?[xX]?\])\s*/, "").trim()).filter(Boolean);
+  return lines.length >= 2 ? lines.slice(0, 20) : null;
+}
+async function setStep(taskId: string, step: number, done: boolean) {
+  if (!/^\d+$/.test(String(taskId || "")) || !Number.isInteger(step) || step < 0) return json({ error: "Bad request" }, 400);
+  const r = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}?properties=${TASK_PROPS.join(",")}`, {
+    headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}` },
+  });
+  if (!r.ok) return json({ error: "Task not found" }, 404);
+  const t = await r.json();
+  if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID || !kidOf(t.properties)) return json({ error: "Not a family-board routine" }, 403);
+  const steps = stepsOf(t.properties?.hs_task_body);
+  if (!steps || step >= steps.length) return json({ error: "No such step" }, 400);
+  const today = centralToday();
+  const { data: row } = await admin.from("board_routine_checks").select("steps").eq("task_id", taskId).eq("day", today).maybeSingle();
+  const set = new Set<number>((row?.steps || []).filter((i: number) => i < steps.length));
+  if (done) set.add(step); else set.delete(step);
+  const ticked = [...set].sort((a, b) => a - b);
+  const { error } = await admin.from("board_routine_checks").upsert({ task_id: taskId, day: today, steps: ticked, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  // Whole routine done -> complete the HubSpot task (that's what earns the points); un-tick -> reopen it.
+  const allDone = ticked.length === steps.length;
+  const isCompleted = t.properties?.hs_task_status === "COMPLETED";
+  if (allDone !== isCompleted) {
+    const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ properties: { hs_task_status: allDone ? "COMPLETED" : "NOT_STARTED" } }),
+    });
+    if (!p.ok) return json({ error: `HubSpot ${p.status}: ${(await p.text()).slice(0, 200)}` }, 502);
+  }
+  return json({ success: true, steps: ticked, completed: allDone });
 }
 
 async function setChoreDone(taskId: string, done: boolean) {
@@ -374,6 +427,7 @@ Deno.serve(async (req) => {
     action = String(body.action || "");
     if (action === "ping") return json({ ok: true });
     if (action === "chores") return json(await getChores());
+    if (action === "setStep") return await setStep(String(body.taskId), Number(body.step), !!body.done);
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
     if (action === "recipes") return json(await getRecipes());
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
