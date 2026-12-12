@@ -6081,9 +6081,10 @@ function drawMoveCard(iso){
     fill.classList.toggle('done', s>=goal);
     const vals=[]; for(let i=0;i<7;i++){ const dd=new Date(mon); dd.setDate(dd.getDate()+i); const k=isoDate(stripTime(dd)); const r = k===iso ? moveRec : moveHist[k]; if(r && r.steps>0) vals.push(r.steps); }
     const avg = vals.length ? Math.round(vals.reduce((a,b)=>a+b,0)/vals.length) : null;
-    note.textContent = (avg!==null ? 'Week average so far: '+avg.toLocaleString()+' · ' : '') + 'Judge the week by the average, not one day. 1,000 steps ≈ 10 min walking (≈3 mph on the treadmill).';
+    const synced = moveRec.stepsSyncedAt ? '⌚ Synced '+medsFmtAt(moveRec.stepsSyncedAt)+' · ' : '';
+    note.textContent = synced + (avg!==null ? 'Week average so far: '+avg.toLocaleString()+' · ' : '') + 'Judge the week by the average, not one day. 1,000 steps ≈ 10 min walking (≈3 mph on the treadmill).';
   };
-  inp.oninput=()=>{ const v=parseInt(inp.value,10); if(v>0) moveRec.steps=v; else delete moveRec.steps; saveMove(); updSteps(); };
+  inp.oninput=()=>{ const v=parseInt(inp.value,10); if(v>0) moveRec.steps=v; else delete moveRec.steps; delete moveRec.stepsSyncedAt; saveMove(); updSteps(); };
   updSteps();
 
   // ---- Strength ----
