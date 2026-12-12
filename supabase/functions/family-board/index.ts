@@ -16,9 +16,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
      (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones
    - read kids' point totals/history (Kid - Points on completed tasks) and the reward list,
    - read birthdays from the planner, and images in the Drive folder "Family Board Photos"
-   - read this week's planner shopping list, add an item to it, and tick items off
+   - read this week's planner shopping list, add or remove an item, and tick items off
    - read YouVersion's verse of the day (NLT), cached once a day in planner_data "board_votd"
-   - read the family prayer wall and gratitude list, and heart a gratitude entry
+   - read the family prayer wall and gratitude list; add a heart to a gratitude entry or a
+     prayer to a request (counters only: each tap adds one)
    A signed-in planner user (Ashley or David, Supabase JWT) can also use the faith actions:
    read, add, mark answered and remove prayers and gratitude entries; Ashley can also list
    David's kid-tagged tasks and create new ones (owner David, Home, Kid, Kid - Points). */
@@ -302,6 +303,7 @@ async function addShopping(text: string) {
   const existing = rec.shopping.find((it: any) => String(it.text || "").trim().toLowerCase() === k);
   if (existing) existing.done = false;
   else rec.shopping.push({ text, done: false, cat: shopGuessDept(text) });
+  if (Array.isArray(rec.shopRemoved)) rec.shopRemoved = rec.shopRemoved.filter((t: string) => t !== k);
   await saveShopWeek(key, rec);
   return json(shopOut(key, rec));
 }
@@ -312,6 +314,20 @@ async function setShopping(i: number, text: string, done: boolean) {
   if (!it || String(it.text || "").trim() !== text.trim()) it = rec.shopping.find((x: any) => String(x.text || "").trim() === text.trim());
   if (!it) return json({ error: "That item isn't on the list any more", ...shopOut(key, rec) }, 404);
   it.done = done;
+  await saveShopWeek(key, rec);
+  return json(shopOut(key, rec));
+}
+
+// Remove an item added by mistake. The removed name is noted in shopRemoved so an open planner
+// page drops its copy instead of saving the item back.
+async function delShopping(i: number, text: string) {
+  const { key, rec } = await shopWeek();
+  const t = text.trim();
+  let idx = rec.shopping[i] && String(rec.shopping[i].text || "").trim() === t ? i : rec.shopping.findIndex((x: any) => String(x.text || "").trim() === t);
+  if (idx < 0) return json(shopOut(key, rec));
+  rec.shopping.splice(idx, 1);
+  const k = t.toLowerCase();
+  rec.shopRemoved = (Array.isArray(rec.shopRemoved) ? rec.shopRemoved : []).filter((x: string) => x !== k).concat([k]).slice(-50);
   await saveShopWeek(key, rec);
   return json(shopOut(key, rec));
 }
@@ -390,8 +406,9 @@ async function getFaith() {
 async function faithAction(action: string, body: any, who: string | null) {
   const isPrayer = action.startsWith("prayer");
   const key = isPrayer ? "family_prayers" : "family_gratitude";
-  // The board (no signed-in person) may only heart a gratitude entry.
-  if (!who && action !== "gratHeart") return json({ error: "Sign in to the planner to change this" }, 403);
+  // The board (no signed-in person) may only heart a gratitude entry or pray for a request.
+  // Both are plain counters: every tap adds one (the board batches quick taps into n).
+  if (!who && action !== "gratHeart" && action !== "prayerPray") return json({ error: "Sign in to the planner to change this" }, 403);
   const list = await readList(key);
   const id = String(body.id || "");
   const item = list.find((x: any) => x && x.id === id);
@@ -408,14 +425,16 @@ async function faithAction(action: string, body: any, who: string | null) {
     const i = list.indexOf(item);
     if (i < 0) return json({ error: "Not found" }, 404);
     list.splice(i, 1);
-  } else if (action === "gratHeart") {
+  } else if (action === "gratHeart" || action === "prayerPray") {
     if (!item) return json({ error: "Not found" }, 404);
-    item.hearts = Math.max(0, (Number(item.hearts) || 0) + (body.undo ? -1 : 1));
+    const n = Math.min(50, Math.max(1, Math.floor(Number(body.n) || 1)));
+    const field = action === "gratHeart" ? "hearts" : "prayed";
+    item[field] = (Number(item[field]) || 0) + n;
   } else return json({ error: "Unknown action" }, 400);
   await writeList(key, list.slice(0, 200));
   return json(await getFaith());
 }
-const FAITH_ACTIONS = new Set(["kidTasks", "kidCreate", "faith", "verse", "prayerAdd", "prayerAnswered", "prayerDel", "gratAdd", "gratDel", "gratHeart"]);
+const FAITH_ACTIONS = new Set(["kidTasks", "kidCreate", "faith", "verse", "prayerAdd", "prayerAnswered", "prayerDel", "gratAdd", "gratDel", "gratHeart", "prayerPray"]);
 
 /* ---- Kids' chores from the planner (Ashley signed in): list David's kid-tagged tasks and
    create new ones fully tagged: owner David, project Home, Kid, Kid - Points. ---- */
@@ -715,9 +734,10 @@ Deno.serve(async (req) => {
     if (action === "shopping") return json(await getShopping());
     if (action === "shopAdd") return await addShopping(String(body.text || ""));
     if (action === "shopSet") return await setShopping(Number(body.i), String(body.text || ""), !!body.done);
+    if (action === "shopDel") return await delShopping(Number(body.i), String(body.text || ""));
     if (action === "verse") return json(await getVerse(!!body.refresh));
     if (action === "faith") return json(await getFaith());
-    if (action === "gratHeart") return await faithAction(action, body, null);
+    if (action === "gratHeart" || action === "prayerPray") return await faithAction(action, body, null);
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
     console.error(`family-board error [${action}]`, e);

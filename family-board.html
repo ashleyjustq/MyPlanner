@@ -328,9 +328,13 @@
   .sh-item{display:flex;align-items:center;padding:14px 12px;border-radius:var(--r-sm);background:#F7F9FC;margin-bottom:8px;cursor:pointer;font-size:22px;font-weight:600;}
   .sh-item .box{width:34px;height:34px;border-radius:10px;border:3px solid #C9D2E0;margin-right:16px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;}
   .sh-item .box svg{width:22px;height:22px;}
-  .sh-item.done{color:#A9A6B8;text-decoration:line-through;background:#FBFCFE;}
+  .sh-item.done{color:#A9A6B8;background:#FBFCFE;}
+  .sh-item.done .sh-name{text-decoration:line-through;}
   .sh-item.done .box{background:var(--family);border-color:var(--family);}
   .sh-item.pending{opacity:.55;}
+  .sh-item .sh-name{flex:1;}
+  .sh-del{flex:none;margin-left:12px;min-width:44px;height:44px;padding:0 10px;border-radius:12px;border:0;background:transparent;color:#B4BCCB;font:700 28px/44px Inter,sans-serif;cursor:pointer;}
+  .sh-del.arm{background:#E5484D;color:#fff;font-size:18px;padding:0 16px;}
   /* Faith: verse, prayer wall, gratitude */
   #view-faith{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;}
   .vs-card{flex:none;background:linear-gradient(135deg,#FFFFFF 0%,#F4F0FB 100%);border-radius:var(--r-lg);padding:28px 36px;box-shadow:0 2px 8px rgba(30,24,48,.04);position:relative;overflow:hidden;}
@@ -350,6 +354,9 @@
   .heart{flex:none;margin-left:12px;border:none;background:#FCE8F2;color:#D9609A;border-radius:999px;font-size:22px;font-weight:800;padding:10px 16px;min-width:84px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .heart svg{width:26px;height:26px;margin-right:6px;}
   .heart.bump{background:#D9609A;color:#fff;}
+  .heart.pray{background:#EEE9FB;color:#7A5CC7;}
+  .heart.pray.bump{background:#7A5CC7;color:#fff;}
+  .heart .em{font-size:24px;margin-right:6px;line-height:1;}
   @media (orientation:portrait){
     #view-chores,.cal-days{flex-direction:column;overflow-y:auto}
     .kid{min-height:420px;flex:none}.day{flex:none;min-height:180px}.day.today{flex:none}
@@ -447,7 +454,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12k'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-12m'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -888,7 +895,7 @@ function renderShopping(){
     if(!groups[c]) return;
     groups[c].sort(function(a, b){ return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
     html += '<div class="sh-dept">' + esc(c) + '</div>' + groups[c].map(function(it){
-      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span>' + esc(it.text) + '</div>';
+      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span><span class="sh-name">' + esc(it.text) + '</span><button class="sh-del" aria-label="Remove">&times;</button></div>';
     }).join('');
   });
   $('shopList').innerHTML = html;
@@ -907,6 +914,23 @@ function toggleShopItem(row){
     .then(function(d){ state.shop = d; renderShopping(); })
     .catch(function(e){ row.classList.remove('pending'); toast('Couldn\'t update the list: ' + e.message); loadShopping(); });
 }
+// Remove: first tap arms the button ("Remove?"), a second tap within 4 s deletes.
+var shopArmTimer = null;
+function shopDelTap(btn, row){
+  if(!btn.classList.contains('arm')){
+    var prev = document.querySelector('.sh-del.arm'); if(prev){ prev.classList.remove('arm'); prev.innerHTML = '&times;'; }
+    btn.classList.add('arm'); btn.textContent = 'Remove?';
+    clearTimeout(shopArmTimer);
+    shopArmTimer = setTimeout(function(){ btn.classList.remove('arm'); btn.innerHTML = '&times;'; }, 4000);
+    return;
+  }
+  clearTimeout(shopArmTimer);
+  var text = row.getAttribute('data-text');
+  row.classList.add('pending');
+  api({ action:'shopDel', i:Number(row.getAttribute('data-i')), text:text })
+    .then(function(d){ state.shop = d; renderShopping(); toast('Removed ' + text); })
+    .catch(function(e){ row.classList.remove('pending'); toast('Couldn\'t remove that: ' + e.message); loadShopping(); });
+}
 
 /* ---------- Faith: verse of the day (NLT), prayer wall and gratitude from the planner ---------- */
 var HEART_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.1 3 4.5 6.6 4.5c2.1 0 3.6 1.1 4.4 2.6.8-1.5 2.3-2.6 4.4-2.6 3.6 0 5.7 3.6 4.2 7.1C19.5 16.4 12 21 12 21z"/></svg>';
@@ -922,32 +946,44 @@ function renderFaith(){
     '<div class="vs-ref">' + esc(v.ref) + ' (' + esc(v.version || 'NLT') + ')</div></div>' : '';
   var prayers = (d.prayers || []).slice().sort(function(a, b){ return (a.answered ? 1 : 0) - (b.answered ? 1 : 0); }).slice(0, 12);
   var prHtml = prayers.length ? prayers.map(function(p){
-    return '<div class="fa-item' + (p.answered ? ' answered' : '') + '"><div class="fa-body"><div class="fa-text">' + esc(p.text) + (p.answered ? '<span class="fa-ans">ANSWERED</span>' : '') + '</div><div class="fa-meta">' + whoWhen(p) + '</div></div></div>';
+    return '<div class="fa-item' + (p.answered ? ' answered' : '') + '"><div class="fa-body"><div class="fa-text">' + esc(p.text) + (p.answered ? '<span class="fa-ans">ANSWERED</span>' : '') + '</div><div class="fa-meta">' + whoWhen(p) + '</div></div>' +
+      '<button class="heart pray" data-kind="pray" data-id="' + esc(p.id) + '"><span class="em">🙏</span>' + (Number(p.prayed) || 0) + '</button></div>';
   }).join('') : '<div class="day-empty">No prayer requests yet. Add them in the planner.</div>';
   var gr = (d.gratitude || []).slice(0, 14);
   var grHtml = gr.length ? gr.map(function(g){
     return '<div class="fa-item"><div class="fa-body"><div class="fa-text">' + esc(g.text) + '</div><div class="fa-meta">' + whoWhen(g) + '</div></div>' +
-      '<button class="heart" data-id="' + esc(g.id) + '">' + HEART_SVG + (Number(g.hearts) || 0) + '</button></div>';
+      '<button class="heart" data-kind="heart" data-id="' + esc(g.id) + '">' + HEART_SVG + (Number(g.hearts) || 0) + '</button></div>';
   }).join('') : '<div class="day-empty">Nothing here yet. Add what we\'re grateful for in the planner.</div>';
   $('view-faith').innerHTML = verseHtml + '<div class="fa-cols"><div class="pt-card"><h3>🙏 Prayer wall</h3>' + prHtml + '</div>' +
     '<div class="pt-card"><h3>💛 We\'re grateful for</h3>' + grHtml + '</div></div>';
 }
-var heartAt = {};
+// Hearts (gratitude) and prayers (prayer wall) are counters: every tap adds one, no undo.
+// The count goes up on screen right away; quick taps are sent together a moment later.
+var faithPending = {};
 function heartIt(btn){
-  var id = btn.getAttribute('data-id');
-  if(heartAt[id] && Date.now() - heartAt[id] < 1500) return; // one heart per tap, not a stream
-  heartAt[id] = Date.now();
-  var g = null; (state.faith.gratitude || []).forEach(function(x){ if(x.id === id) g = x; });
-  if(g){ g.hearts = (Number(g.hearts) || 0) + 1; btn.innerHTML = HEART_SVG + g.hearts; }
-  btn.classList.add('bump'); setTimeout(function(){ btn.classList.remove('bump'); }, 400);
+  var id = btn.getAttribute('data-id'), pray = btn.getAttribute('data-kind') === 'pray';
+  var field = pray ? 'prayed' : 'hearts', list = pray ? state.faith.prayers : state.faith.gratitude;
+  var it = null; (list || []).forEach(function(x){ if(x.id === id) it = x; });
+  if(it){ it[field] = (Number(it[field]) || 0) + 1; btn.innerHTML = (pray ? '<span class="em">🙏</span>' : HEART_SVG) + it[field]; }
+  btn.classList.add('bump'); setTimeout(function(){ btn.classList.remove('bump'); }, 250);
+  var key = (pray ? 'p:' : 'g:') + id, pend = faithPending[key] || (faithPending[key] = { n:0, t:null });
+  pend.n++; clearTimeout(pend.t);
+  pend.t = setTimeout(function(){
+    var n = pend.n; delete faithPending[key];
+    api({ action: pray ? 'prayerPray' : 'gratHeart', id:id, n:n }).then(function(d){
+      // Keep any taps made while this was saving on screen.
+      ['prayers','gratitude'].forEach(function(k){ (d[k] || []).forEach(function(x){
+        var p2 = faithPending[(k === 'prayers' ? 'p:' : 'g:') + x.id]; if(p2){ var f = k === 'prayers' ? 'prayed' : 'hearts'; x[f] = (Number(x[f]) || 0) + p2.n; } }); });
+      state.faith = d;
+    }).catch(function(e){ toast('Couldn\'t save that: ' + e.message); });
+  }, 700);
   var r = btn.getBoundingClientRect();
-  ['💖','❤️','💕'].forEach(function(e, i){
+  (pray ? ['🙏','✨','🙏'] : ['💖','❤️','💕']).forEach(function(e, i){
     var s = document.createElement('div'); s.className = 'burst'; s.textContent = e;
     s.style.left = (r.left + r.width / 2 - 20) + 'px'; s.style.top = (r.top - 10) + 'px';
     s.style.setProperty('--dx', (i - 1) * 50 + 'px'); s.style.setProperty('--dy', '-90px');
     document.body.appendChild(s); setTimeout(function(){ s.remove(); }, 1100);
   });
-  api({ action:'gratHeart', id:id }).then(function(d){ state.faith = d; }).catch(function(e){ toast('Couldn\'t save that heart: ' + e.message); });
 }
 
 /* ---------- Navigation, idle reset, admin ---------- */
@@ -1098,7 +1134,11 @@ function init(){
     if(st && b){ toggleStep(b, Number(st.getAttribute('data-i'))); return; }
     if(b && !b.classList.contains('pending') && !b.classList.contains('routine')) toggleChore(b);
   });
-  $('shopList').addEventListener('click', function(e){ var r = e.target.closest('.sh-item'); if(r && !r.classList.contains('pending')) toggleShopItem(r); });
+  $('shopList').addEventListener('click', function(e){
+    var r = e.target.closest('.sh-item'); if(!r || r.classList.contains('pending')) return;
+    var x = e.target.closest('.sh-del'); if(x){ shopDelTap(x, r); return; }
+    toggleShopItem(r);
+  });
   $('shopQuick').addEventListener('click', function(e){ var b = e.target.closest('.sh-q'); if(b) addShopItem(b.getAttribute('data-q'), b); });
   $('shopAddBtn').onclick = function(){ var t = $('shopInput').value; $('shopInput').value = ''; $('shopInput').blur(); addShopItem(t); };
   $('shopInput').addEventListener('keydown', function(e){ if(e.keyCode === 13){ e.preventDefault(); $('shopAddBtn').onclick(); } });
