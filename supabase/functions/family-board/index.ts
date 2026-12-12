@@ -13,7 +13,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - mark one of David's tasks done / not done
    - read Ashley's recipes (read-only)
    - read the next 7 days of Family (Sage/Basil), Home (Tangerine) and Church
-     (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones */
+     (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones
+   - read birthdays from the planner, and images in the Drive folder "Family Board Photos" */
 
 // Deployed copy has the real values inline (same as hubspot-tasks); kept out of this public repo.
 const HUBSPOT_TOKEN = "__HUBSPOT_TOKEN__";
@@ -183,8 +184,10 @@ async function getRecipe(id: string) {
   return { ...data, photo: ph?.data || null };
 }
 
-/* ---- Family/Home calendar ---- */
-async function getCalendar(days = 7) {
+/* ---- Google access (Ashley's stored refresh token; cached ~50 min per instance) ---- */
+let tokCache = { token: "", exp: 0 };
+async function googleAccessToken(): Promise<string> {
+  if (tokCache.token && Date.now() < tokCache.exp) return tokCache.token;
   const { data: row } = await admin.from("google_tokens").select("refresh_token").eq("user_id", ASHLEY_USER_ID).maybeSingle();
   if (!row?.refresh_token) throw new Error("No calendar connection on file. Sign in to the planner once to reconnect.");
   const tr = await fetch("https://oauth2.googleapis.com/token", {
@@ -193,7 +196,69 @@ async function getCalendar(days = 7) {
     body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: row.refresh_token, grant_type: "refresh_token" }),
   });
   if (!tr.ok) throw new Error("Google token refresh failed");
-  const { access_token } = await tr.json();
+  const { access_token, expires_in } = await tr.json();
+  tokCache = { token: access_token, exp: Date.now() + Math.max(60, (Number(expires_in) || 3600) - 600) * 1000 };
+  return access_token;
+}
+
+/* ---- Idle photo loop: images in the Drive folder "Family Board Photos" (read-only) ---- */
+const PHOTO_FOLDER = "Family Board Photos";
+let folderCache = { id: "", at: 0 };
+async function driveGet(path: string, token: string) {
+  const r = await fetch(`https://www.googleapis.com/drive/v3/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 401 || r.status === 403) { const e: any = new Error("Drive not connected"); e.needsConnect = true; throw e; }
+  if (!r.ok) throw new Error(`Drive ${r.status}`);
+  return r.json();
+}
+async function photoFolderId(token: string): Promise<string> {
+  if (folderCache.id && Date.now() - folderCache.at < 30 * 60 * 1000) return folderCache.id;
+  const q = `name = '${PHOTO_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const d = await driveGet(`files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true`, token);
+  folderCache = { id: d.files?.[0]?.id || "", at: Date.now() };
+  return folderCache.id;
+}
+async function getPhotos() {
+  try {
+    const token = await googleAccessToken();
+    const folder = await photoFolderId(token);
+    if (!folder) return { photos: [], missingFolder: true };
+    const photos: { id: string }[] = [];
+    let pageToken = "";
+    for (let i = 0; i < 5; i++) {
+      const q = `'${folder}' in parents and mimeType contains 'image/' and trashed = false`;
+      const d = await driveGet(`files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id)&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true` +
+        (pageToken ? `&pageToken=${pageToken}` : ""), token);
+      (d.files || []).forEach((f: any) => photos.push({ id: f.id }));
+      pageToken = d.nextPageToken || "";
+      if (!pageToken) break;
+    }
+    return { photos };
+  } catch (e) {
+    // Drop the cached token so a fresh one (with Drive, once connected) is minted next time.
+    if ((e as any).needsConnect) { tokCache = { token: "", exp: 0 }; return { photos: [], needsConnect: true }; }
+    throw e;
+  }
+}
+async function getPhoto(id: string) {
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return json({ error: "Bad id" }, 400);
+  const token = await googleAccessToken();
+  const folder = await photoFolderId(token);
+  const f = await driveGet(`files/${id}?fields=parents,mimeType,thumbnailLink&supportsAllDrives=true`, token);
+  if (!folder || !(f.parents || []).includes(folder)) return json({ error: "Not a board photo" }, 403);
+  let r: Response | null = null;
+  // A 1600px rendition keeps the old wall-screen WebView fast (and turns iPhone HEIC into JPEG).
+  if (f.thumbnailLink) {
+    r = await fetch(String(f.thumbnailLink).replace(/=s\d+$/, "") + "=s1600", { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) r = null;
+  }
+  if (!r) r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) return json({ error: `Photo ${r.status}` }, 502);
+  return new Response(r.body, { headers: { ...cors, "Content-Type": r.headers.get("content-type") || f.mimeType || "image/jpeg", "Cache-Control": "private, max-age=86400" } });
+}
+
+/* ---- Family/Home calendar ---- */
+async function getCalendar(days = 7) {
+  const access_token = await googleAccessToken();
   const today = centralToday();
   const last = addDays(today, days - 1);
   const params = new URLSearchParams({
@@ -224,7 +289,11 @@ async function getCalendar(days = 7) {
         location: e.location || "",
       };
     });
-  return { today, days, events, weather };
+  const { data: cel } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", "celebrations").maybeSingle();
+  const celebrations = (Array.isArray(cel?.value) ? cel!.value : [])
+    .filter((c: any) => c && c.name && /^\d{4}-\d\d-\d\d$/.test(String(c.date)))
+    .map((c: any) => ({ name: String(c.name), date: String(c.date) }));
+  return { today, days, events, weather, celebrations };
 }
 
 async function getWeather(accessToken: string, params: URLSearchParams, today: string, days: number) {
@@ -266,6 +335,8 @@ Deno.serve(async (req) => {
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
     if (action === "recipes") return json(await getRecipes());
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
+    if (action === "photos") return json(await getPhotos());
+    if (action === "photo") return await getPhoto(String(body.id || ""));
     if (action === "calendar") return json(await getCalendar(Math.min(14, Math.max(1, Number(body.days) || 7))));
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
