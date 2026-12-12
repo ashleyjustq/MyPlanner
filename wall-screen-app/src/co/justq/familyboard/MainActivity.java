@@ -16,6 +16,13 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.view.Gravity;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -42,14 +49,33 @@ public class MainActivity extends Activity {
     static final String DEFAULT_URL = "https://ashleyjustq.github.io/MyPlanner/family-board.html";
     static final String ALLOWED_HOST = "ashleyjustq.github.io";
     static final String PREFS = "board";
-    static final long RETRY_MS = 20000;
+    static final long RETRY_MS = 5000;        // network not up / load failed: try again
+    static final long LOAD_TIMEOUT_MS = 45000; // page never finished: start over
+    static final long HEALTH_MS = 60000;      // page looks blank: start over
 
     private WebView web;
+    private FrameLayout root;
+    private TextView cover;                    // native "Loading…" / "Waiting for Wi-Fi" screen
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean loadFailed = false;
+    private boolean boardUp = false;
+    private String pendingUrl;
     private final Runnable retry = new Runnable() {
-        // Load the real page again (reload() would only reload the offline notice).
-        @Override public void run() { if (web != null) { loadFailed = false; web.loadUrl(freshUrl(savedUrl())); } }
+        @Override public void run() { loadBoard(pendingUrl != null ? pendingUrl : savedUrl()); }
+    };
+    private final Runnable loadTimeout = new Runnable() {
+        @Override public void run() { if (!boardUp) loadBoard(savedUrl()); }
+    };
+    private final Runnable health = new Runnable() {
+        @Override public void run() {
+            handler.postDelayed(this, HEALTH_MS);
+            if (web == null || !boardUp) return;
+            // The board defines BUILD; if it's missing the page is blank or broken.
+            web.evaluateJavascript("(typeof BUILD!=='undefined' && !!document.body && document.body.children.length>0)?'ok':'bad'",
+                new ValueCallback<String>() { public void onReceiveValue(String v) {
+                    if (v == null || !v.contains("ok")) loadBoard(savedUrl());
+                } });
+        }
     };
 
     @Override
@@ -64,6 +90,14 @@ public class MainActivity extends Activity {
                     | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
 
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#F3F7FC"));
+        cover = new TextView(this);
+        cover.setBackgroundColor(Color.parseColor("#F3F7FC"));
+        cover.setTextColor(Color.parseColor("#1E1830"));
+        cover.setTextSize(30);
+        cover.setGravity(Gravity.CENTER);
+        cover.setText("Loading the family board…");
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#F3F7FC"));
         WebSettings s = web.getSettings();
@@ -94,25 +128,55 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     loadFailed = true;
-                    view.loadData(offlineHtml(), "text/html", "UTF-8");
+                    showCover(networkUp() ? "Can't reach the family board yet.\nTrying again…"
+                                          : "Waiting for Wi-Fi…\nThe family board will appear by itself.");
                     handler.removeCallbacks(retry);
                     handler.postDelayed(retry, RETRY_MS);
                 }
             }
 
             @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, android.webkit.WebResourceResponse resp) {
+                if (request.isForMainFrame() && resp != null && resp.getStatusCode() >= 500) {
+                    loadFailed = true;
+                    showCover("The family board's site is busy.\nTrying again…");
+                    handler.removeCallbacks(retry);
+                    handler.postDelayed(retry, RETRY_MS * 3);
+                }
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                boardUp = false; // the page's own reloads: don't health-check mid-load
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                if (!loadFailed) handler.removeCallbacks(retry);
+                if (loadFailed || url == null || !url.startsWith("https://")) return;
+                boardUp = true;
+                handler.removeCallbacks(retry);
+                handler.removeCallbacks(loadTimeout);
+                cover.setVisibility(View.GONE);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // The page's renderer died (low memory at boot, etc.): rebuild from scratch
+                // instead of sitting on a black view.
+                if (root != null) root.removeView(view);
+                view.destroy();
+                web = null;
+                handler.post(new Runnable() { public void run() { recreate(); } });
+                return true;
             }
         });
 
-        setContentView(web);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         hideSystemBars();
-        // Cold boot: never trust whatever copy of the page is sitting on the device.
-        // Drop the WebView's disk cache and load the page with a one-time query so
-        // the newest version always comes from the site.
-        web.clearCache(true);
-        web.loadUrl(freshUrl(resolveUrl(getIntent())));
+        loadBoard(resolveUrl(getIntent()));
+        handler.postDelayed(health, HEALTH_MS);
     }
 
     @Override
@@ -120,7 +184,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         Uri data = intent.getData();
-        if (data != null && web != null) web.loadUrl(freshUrl(resolveUrl(intent)));
+        if (data != null && web != null) loadBoard(resolveUrl(intent));
     }
 
     /** Uses the intent's URL if it's on the board's site, remembers it, else the saved/default URL. */
@@ -152,6 +216,42 @@ public class MainActivity extends Activity {
         int q = url.indexOf('?');
         if (q >= 0) url = url.substring(0, q);
         return url + "?boot=" + System.currentTimeMillis() + frag;
+    }
+
+    /**
+     * Loads the newest board. Waits (with the cover showing) until the network is up,
+     * so a cold boot before Wi-Fi never leaves a blank screen. The one-time ?boot=
+     * query makes sure the page comes from the site, not an old copy on the device.
+     */
+    private void loadBoard(String url) {
+        if (web == null) return;
+        pendingUrl = url;
+        handler.removeCallbacks(retry);
+        handler.removeCallbacks(loadTimeout);
+        if (!networkUp()) {
+            showCover("Waiting for Wi-Fi…\nThe family board will appear by itself.");
+            handler.postDelayed(retry, RETRY_MS);
+            return;
+        }
+        if (!boardUp) showCover("Loading the family board…");
+        loadFailed = false;
+        boardUp = false;
+        handler.postDelayed(loadTimeout, LOAD_TIMEOUT_MS);
+        web.loadUrl(freshUrl(url));
+    }
+
+    private void showCover(String text) {
+        if (cover == null) return;
+        cover.setText(text);
+        cover.setVisibility(View.VISIBLE);
+    }
+
+    private boolean networkUp() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo ni = cm != null ? cm.getActiveNetworkInfo() : null;
+            return ni != null && ni.isConnected();
+        } catch (Exception e) { return true; }
     }
 
     private String offlineHtml() {
@@ -188,6 +288,12 @@ public class MainActivity extends Activity {
     protected void onPause() {
         if (web != null) web.onPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override
@@ -231,7 +337,7 @@ public class MainActivity extends Activity {
                 getWindow().setAttributes(lp);
             } });
         }
-        @JavascriptInterface public String version() { return "1.2"; }
+        @JavascriptInterface public String version() { return "1.3"; }
     }
 
     static void launch(Context c) {
