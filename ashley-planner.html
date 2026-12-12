@@ -7321,6 +7321,15 @@ async function renderBodyDay(box, seq){
     grid.appendChild(cell);
   });
   card.appendChild(grid);
+  // Weight milestones: small 5-lb steps starting at 180 (Ashley's choice, Dec 12 2026). Long-term range 148–158.
+  const curW = bodyDayRec.weight!==undefined ? bodyDayRec.weight : (last.weight ? parseFloat(last.weight.v) : null);
+  if(curW){
+    const ms=[180,175,170,165,160,155];
+    const next=ms.find(m=>m<curW);
+    const mb=document.createElement('div'); mb.className='totals-remaining'; mb.style.marginTop='10px';
+    mb.textContent = next ? 'Next milestone: '+next+' lb · '+(curW-next).toFixed(1)+' lb to go' : 'All milestones reached (155 lb). 🎉';
+    card.appendChild(mb);
+  }
   const hint=document.createElement('div'); hint.className='empty-hint'; hint.style.marginTop='10px';
   hint.textContent='Fill in what your scale shows. Gray numbers are your last reading. Leave anything blank you didn\'t measure.';
   card.appendChild(hint);
