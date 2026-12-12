@@ -1496,6 +1496,9 @@
   .kid-pts{font-size:12px;font-weight:700;color:#2F6B47;background:#E3F2E8;border-radius:999px;padding:2px 8px;flex:none;}
   .kid-routine{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 7px;flex:none;}
   .kid-hs-note{font-size:11.5px;color:var(--muted);margin-top:6px;}
+  .kid-add.hs.david-add{grid-template-columns:minmax(0,1fr) 150px 150px auto;}
+  .kid-proj-in{border:1px solid var(--border);border-radius:999px;padding:0 12px;font-family:inherit;font-size:14px;min-height:42px;background:#fff;color:var(--ink);width:100%;}
+  @media (max-width:640px){ .kid-add.hs.david-add{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .kid-add.hs.david-add > input.push-field-input{grid-column:1 / -1;} .kid-add.hs.david-add > button{grid-column:1 / -1;} }
   @media (max-width:640px){ .kid-add.hs{grid-template-columns:minmax(0,1fr) 84px;} .kid-add.hs > .kid-due-field{grid-column:1;} }
   /* Due date: a labeled pill; the real date input sits invisibly on top so the native picker opens on tap */
   .kid-due-field{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:999px;padding:0 14px;background:#fff;font-size:14px;color:var(--muted);min-height:42px;overflow:hidden;cursor:pointer;}
@@ -2315,6 +2318,8 @@
           </table>
         </div>
         <div id="delegDavidMore" style="margin-top:8px;"></div>
+        <div class="kid-add hs david-add" id="delegDavidAdd"></div>
+        <div class="kid-hs-note" id="delegDavidAddMsg"></div>
       </div>
       <div class="card">
         <div class="card-title-row">
@@ -7692,6 +7697,7 @@ async function loadDelegDavid(){
   renderDelegDavid();
 }
 function renderDelegDavid(){
+  buildDavidAdd();
   const body=document.getElementById('delegDavidBody'), stats=document.getElementById('delegDavidStats'), more=document.getElementById('delegDavidMore');
   body.innerHTML=''; more.innerHTML='';
   document.querySelectorAll('#delegFilter .subtab').forEach(b=>b.classList.toggle('active', b.dataset.f===delegFilter));
@@ -7712,6 +7718,35 @@ function renderDelegDavid(){
   const LIMIT=25, shown = delegShowAll ? list : list.slice(0,LIMIT);
   shown.forEach(t=>body.appendChild(buildMyTaskRow(t, delegDavid, 'david', renderDelegDavid)));
   if(list.length>LIMIT){ const b=document.createElement('button'); b.className='add-btn'; b.type='button'; b.textContent = delegShowAll ? 'Show fewer' : 'Show all '+list.length; b.onclick=()=>{ delegShowAll=!delegShowAll; renderDelegDavid(); }; more.appendChild(b); }
+}
+
+/* ---- Assign something to David: a HubSpot task owned by David (project defaults to Home) ---- */
+function buildDavidAdd(){
+  const add=document.getElementById('delegDavidAdd'), msg=document.getElementById('delegDavidAddMsg');
+  if(!add || add.childElementCount) return;
+  const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder='Assign something to David…';
+  const dueWrap=document.createElement('label'); dueWrap.className='kid-due-field';
+  const dueLbl=document.createElement('span'); dueLbl.textContent='Due';
+  const due=document.createElement('input'); due.type='date'; due.setAttribute('aria-label','Due date');
+  const dueTxt=document.createElement('span'); dueTxt.className='kid-due-txt'; dueTxt.textContent='Today';
+  due.onchange=()=>{ dueTxt.textContent = due.value ? new Date(due.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Today'; dueWrap.classList.toggle('has', !!due.value); };
+  dueWrap.append(dueLbl, dueTxt, due);
+  const proj=document.createElement('select'); proj.className='kid-proj-in'; proj.setAttribute('aria-label','Project');
+  (typeof PUSH_PROJECT_OPTIONS!=='undefined' ? PUSH_PROJECT_OPTIONS : ['Home']).forEach(o=>{ const op=document.createElement('option'); op.value=o; op.textContent=o; proj.appendChild(op); });
+  proj.value = [...proj.options].some(o=>o.value==='Home') ? 'Home' : (proj.options[0]&&proj.options[0].value);
+  const btn=document.createElement('button'); btn.className='rec-btn primary'; btn.type='button'; btn.textContent='Add';
+  const doAdd=async()=>{
+    const v=inp.value.trim(); if(!v || btn.disabled) return;
+    btn.disabled=true; btn.textContent='Adding…'; msg.textContent='';
+    const ok=await pushTaskToHubSpot(v, due.value || isoDate(stripTime(new Date())), null, proj.value, 'david');
+    btn.disabled=false; btn.textContent='Add';
+    if(!ok){ msg.textContent='Couldn\'t add it to HubSpot. Try again in a moment.'; return; }
+    inp.value=''; due.value=''; due.onchange(); msg.textContent='Added to David\'s HubSpot tasks.';
+    setTimeout(()=>{ if(msg.textContent.startsWith('Added')) msg.textContent=''; }, 4000);
+    setTimeout(loadDelegDavid, 2500); // HubSpot's search index takes a moment to show new tasks
+  };
+  btn.onclick=doAdd; inp.onkeydown=e=>{ if(e.key==='Enter') doAdd(); };
+  add.append(inp,dueWrap,proj,btn);
 }
 
 /* ---- Kids' chores in HubSpot (same tasks the family board shows) ----
