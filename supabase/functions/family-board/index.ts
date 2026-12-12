@@ -206,7 +206,10 @@ const PHOTO_FOLDER = "Family Board Photos";
 let folderCache = { id: "", at: 0 };
 async function driveGet(path: string, token: string) {
   const r = await fetch(`https://www.googleapis.com/drive/v3/${path}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (r.status === 401 || r.status === 403) { const e: any = new Error("Drive not connected"); e.needsConnect = true; throw e; }
+  if (r.status === 401 || r.status === 403) {
+    const e: any = new Error("Drive not connected"); e.needsConnect = true;
+    e.reason = String((await r.json().catch(() => ({})))?.error?.message || r.status).slice(0, 200); throw e;
+  }
   if (!r.ok) throw new Error(`Drive ${r.status}`);
   return r.json();
 }
@@ -235,7 +238,7 @@ async function getPhotos() {
     return { photos };
   } catch (e) {
     // Drop the cached token so a fresh one (with Drive, once connected) is minted next time.
-    if ((e as any).needsConnect) { tokCache = { token: "", exp: 0 }; return { photos: [], needsConnect: true }; }
+    if ((e as any).needsConnect) { tokCache = { token: "", exp: 0 }; return { photos: [], needsConnect: true, reason: (e as any).reason }; }
     throw e;
   }
 }
