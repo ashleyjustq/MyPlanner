@@ -8,9 +8,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    screen, delete its row.
 
    What a board key can do (deliberately narrow):
-   - read open + done-today chores: HubSpot tasks owned by David that are tagged
-     for a kid (Kid property, or a "Name:" title prefix as a fallback)
-   - mark one of THOSE chores done / not done
+   - read open + done-today tasks owned by David: kids' chores (Kid property, or a
+     "Name:" title prefix as a fallback) and David's own tasks (no Kid)
+   - mark one of David's tasks done / not done
    - read Ashley's recipes (read-only)
    - read the next 7 days of Family (Sage/Basil) and Home (Tangerine) colored
      events from Ashley's primary Google Calendar, never private ones */
@@ -22,6 +22,7 @@ const ASHLEY_USER_ID = "badbee59-b4e3-4ee2-842b-14c7417a51d0";
 const GOOGLE_CLIENT_ID = "__GOOGLE_CLIENT_ID__";
 const GOOGLE_CLIENT_SECRET = "__GOOGLE_CLIENT_SECRET__";
 const KIDS = ["Anthony", "Daniel", "Arabelle"];
+const PEOPLE = [...KIDS, "David"];
 const TZ = "America/Chicago";
 const CAL_COLORS: Record<string, string> = { "2": "family", "10": "family", "6": "home" };
 
@@ -116,11 +117,11 @@ async function getChores() {
     hsSearch([owner, { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
       { propertyName: "hs_task_completion_date", operator: "BETWEEN", value: String(dayStartMs(today)), highValue: String(dayEndMs(today)) }], 2),
   ]);
+  // Kids' columns = David-owned tasks with a Kid; David's column = his tasks without one.
   const kids: Record<string, { open: any[]; done: any[] }> = {};
-  KIDS.forEach((k) => (kids[k] = { open: [], done: [] }));
+  PEOPLE.forEach((k) => (kids[k] = { open: [], done: [] }));
   const add = (t: any, isDone: boolean) => {
-    const k = kidOf(t.properties);
-    if (!k) return;
+    const k = kidOf(t.properties) || { kid: "David", title: String(t.properties?.hs_task_subject || "Untitled task") };
     const dueIso = centralDate(t.properties?.hs_timestamp);
     kids[k.kid][isDone ? "done" : "open"].push({
       id: t.id, title: k.title, dueIso, overdue: !isDone && !!dueIso && dueIso < today,
@@ -130,7 +131,7 @@ async function getChores() {
   open.forEach((t) => add(t, false));
   done.forEach((t) => add(t, true));
   // Client-side sort (the Search API's sorts param 500s on tasks): overdue first, then by due time.
-  for (const k of KIDS) {
+  for (const k of PEOPLE) {
     for (const list of [kids[k].open, kids[k].done]) {
       list.sort((a, b) => a._ts - b._ts);
       list.forEach((t) => delete t._ts);
@@ -146,8 +147,8 @@ async function setChoreDone(taskId: string, done: boolean) {
   });
   if (!r.ok) return json({ error: "Task not found" }, 404);
   const t = await r.json();
-  if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID || !kidOf(t.properties)) {
-    return json({ error: "Not a kids' chore" }, 403);
+  if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID) {
+    return json({ error: "Not a family-board task" }, 403);
   }
   const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
     method: "PATCH",
@@ -171,7 +172,9 @@ async function getRecipe(id: string) {
     .select("id,name,categories,ingredients,directions,notes,servings,prep_time,cook_time,total_time,thumb")
     .eq("user_id", ASHLEY_USER_ID).eq("id", id).maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const { data: ph } = await admin.from("recipe_photos").select("data").eq("recipe_id", id).eq("user_id", ASHLEY_USER_ID).maybeSingle();
+  return { ...data, photo: ph?.data || null };
 }
 
 /* ---- Family/Home calendar ---- */

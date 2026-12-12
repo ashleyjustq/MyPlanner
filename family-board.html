@@ -28,6 +28,7 @@
 -->
 <style>
   :root{
+    --col-gap:28px;
     --ink:#1E1830; --muted:#7D7893; --border:#E4E9F2; --paper:#FFFFFF;
     --accent:#2E89C0; --accent-soft:#E3F1FB; --accent-glow:rgba(46,137,192,.22);
     --family:#3DAF8A; --family-soft:#E2F6EE;
@@ -36,6 +37,7 @@
     --kid-Anthony:#2E89C0; --kid-Anthony-soft:#E3F1FB;
     --kid-Daniel:#3DAF8A;  --kid-Daniel-soft:#E2F6EE;
     --kid-Arabelle:#D9609A;--kid-Arabelle-soft:#FCE8F2;
+    --kid-David:#5B4D9A;   --kid-David-soft:#EEEBF8;
     --r-lg:28px; --r-md:20px; --r-sm:14px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -52,19 +54,26 @@
   h1,h2,h3,.inter{font-family:'Inter','Noto Sans',sans-serif;}
   button{font-family:inherit;color:inherit;}
 
-  .board{display:flex;flex-direction:column;height:100vh;padding:22px 28px 22px;gap:18px;}
+  .board{display:flex;flex-direction:column;height:100vh;padding:22px 28px 22px;}
 
   /* ---- Header ---- */
-  .top{display:flex;align-items:center;gap:24px;}
+  .top{display:flex;align-items:center;flex:none;}
+  .top > * + *{margin-left:24px;}
+  .board > .top{margin-bottom:22px;}
+  .stars svg{margin-right:6px;}
+  .chore .box{margin-right:18px;}
+  .legend span + span{margin-left:18px;}
+  .step b{margin-right:16px;}
   .clock{font-family:'Inter',sans-serif;font-weight:800;font-size:64px;letter-spacing:-.03em;line-height:1;}
   .clock small{font-size:24px;font-weight:700;color:var(--muted);margin-left:6px;letter-spacing:0;}
-  .date-block{display:flex;flex-direction:column;gap:2px;}
+  .date-block{display:flex;flex-direction:column;}
   .date-day{font-family:'Inter',sans-serif;font-weight:700;font-size:26px;}
   .date-sub{font-size:18px;color:var(--muted);font-weight:500;}
-  .tabs{margin-left:auto;display:flex;gap:10px;background:rgba(255,255,255,.7);padding:8px;border-radius:999px;
+  .tabs{margin-left:auto !important;display:flex;background:rgba(255,255,255,.7);padding:8px;border-radius:999px;
     box-shadow:0 8px 30px rgba(30,24,48,.06);border:1px solid rgba(255,255,255,.9);backdrop-filter:blur(10px);}
   .tab{border:none;background:transparent;font-size:22px;font-weight:700;padding:14px 30px;border-radius:999px;cursor:pointer;
-    font-family:'Inter',sans-serif;color:var(--muted);display:flex;align-items:center;gap:10px;transition:all .2s;}
+    font-family:'Inter',sans-serif;color:var(--muted);display:flex;align-items:center;transition:all .2s;margin-right:10px;}
+  .tab svg{margin-right:10px;}
   .tab svg{width:26px;height:26px;}
   .tab.active{background:var(--accent);color:#fff;box-shadow:0 8px 24px var(--accent-glow);}
   .status-dot{width:12px;height:12px;border-radius:50%;background:#B8C3D3;margin-left:6px;flex:none;}
@@ -75,24 +84,26 @@
   .view.active{display:flex;}
 
   /* ---- Chores ---- */
-  #view-chores{gap:22px;}
+  #view-chores > .kid + .kid{margin-left:var(--col-gap);}
   .kid{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--paper);border-radius:var(--r-lg);
     box-shadow:0 18px 50px -18px var(--kid-glow, rgba(46,137,192,.35)), 0 2px 8px rgba(30,24,48,.04);
     border:1px solid rgba(255,255,255,.9);overflow:hidden;position:relative;}
-  .kid::before{content:"";position:absolute;inset:0 0 auto 0;height:150px;
+  .kid::before{content:"";position:absolute;top:0;left:0;right:0;height:150px;
     background:linear-gradient(180deg,var(--kid-soft),rgba(255,255,255,0));pointer-events:none;}
-  .kid-head{position:relative;padding:22px 24px 14px;display:flex;align-items:center;gap:16px;}
+  .kid-head{position:relative;padding:22px 24px 14px;display:flex;align-items:center;}
+  .kid-head .avatar{margin-right:16px;}
   .avatar{width:68px;height:68px;border-radius:50%;background:var(--kid-color);color:#fff;display:flex;align-items:center;justify-content:center;
     font-family:'Inter',sans-serif;font-weight:800;font-size:32px;box-shadow:0 8px 22px -6px var(--kid-color);flex:none;}
   .kid-name{font-family:'Inter',sans-serif;font-weight:800;font-size:36px;letter-spacing:-.02em;line-height:1.05;}
   .kid-count{font-size:19px;color:var(--muted);font-weight:600;margin-top:3px;}
-  .stars{margin-left:auto;display:flex;align-items:center;gap:6px;background:#FFF7E0;color:#B07A00;border-radius:999px;padding:10px 16px;
+  .stars{margin-left:auto;display:flex;align-items:center;background:#FFF7E0;color:#B07A00;border-radius:999px;padding:10px 16px;
     font-family:'Inter',sans-serif;font-weight:800;font-size:26px;flex:none;}
   .stars svg{width:28px;height:28px;}
   .progress{position:relative;margin:0 24px 8px;height:12px;border-radius:99px;background:#EEF1F6;overflow:hidden;}
-  .progress > i{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:var(--kid-color);transition:width .6s cubic-bezier(.2,.8,.2,1);}
-  .chores{flex:1;overflow-y:auto;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;}
-  .chore{display:flex;align-items:center;gap:18px;padding:18px 18px;min-height:88px;border-radius:var(--r-md);background:#F7F9FC;
+  .progress > i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:99px;background:var(--kid-color);transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .chores{flex:1;overflow-y:auto;padding:10px 16px 20px;display:flex;flex-direction:column;-webkit-overflow-scrolling:touch;}
+  .chores > * + *{margin-top:12px;}
+  .chore{display:flex;align-items:center;padding:18px 18px;min-height:88px;border-radius:var(--r-md);background:#F7F9FC;
     border:2px solid transparent;cursor:pointer;transition:transform .12s, background .2s, opacity .3s;text-align:left;width:100%;}
   .chore:active{transform:scale(.98);}
   .chore .box{width:52px;height:52px;border-radius:50%;border:4px solid var(--kid-color);flex:none;display:flex;align-items:center;justify-content:center;background:#fff;transition:all .2s;}
@@ -114,7 +125,7 @@
   .all-done .sub{font-size:18px;color:var(--muted);margin-top:4px;font-weight:500;}
 
   /* ---- Calendar ---- */
-  #view-calendar{gap:14px;}
+  #view-calendar > .day + .day{margin-left:14px;}
   .day{flex:1;min-width:0;background:var(--paper);border-radius:var(--r-md);display:flex;flex-direction:column;overflow:hidden;
     box-shadow:0 10px 30px -14px rgba(30,24,48,.18);border:1px solid rgba(255,255,255,.9);}
   .day.today{flex:1.45;box-shadow:0 18px 50px -16px var(--accent-glow);outline:3px solid var(--accent);}
@@ -122,7 +133,8 @@
   .day-name{font-family:'Inter',sans-serif;font-weight:800;font-size:22px;}
   .day.today .day-name{color:var(--accent);}
   .day-num{font-size:16px;color:var(--muted);font-weight:600;}
-  .day-events{flex:1;overflow-y:auto;padding:4px 10px 14px;display:flex;flex-direction:column;gap:10px;}
+  .day-events{flex:1;overflow-y:auto;padding:4px 10px 14px;display:flex;flex-direction:column;}
+  .day-events > * + *{margin-top:10px;}
   .ev{border-radius:var(--r-sm);padding:12px 12px;background:var(--family-soft);border-left:6px solid var(--family);}
   .ev.home{background:var(--home-soft);border-left-color:var(--home);}
   .ev-time{font-size:15px;font-weight:700;color:var(--muted);}
@@ -130,46 +142,52 @@
   .day.today .ev-title{font-size:22px;}
   .ev.past{opacity:.45;}
   .day-empty{color:#B3B0C2;font-size:16px;padding:8px 6px;font-weight:500;}
-  .legend{position:absolute;bottom:28px;right:34px;display:flex;gap:18px;font-size:15px;font-weight:600;color:var(--muted);}
+  .legend{position:absolute;bottom:28px;right:34px;display:flex;font-size:15px;font-weight:600;color:var(--muted);}
   .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;background:var(--family);vertical-align:-1px;}
   .legend span.home::before{background:var(--home);}
 
   /* ---- Recipes ---- */
-  #view-recipes{flex-direction:column;gap:16px;}
-  .rec-bar{display:flex;gap:14px;align-items:center;}
+  #view-recipes{flex-direction:column;}
+  .rec-bar{margin-bottom:16px;}
+  .rec-bar{display:flex;align-items:center;flex:none;}
+  .rec-bar > * + *{margin-left:14px;}
   .rec-bar input,.rec-bar select{font-size:22px;padding:16px 22px;border-radius:999px;border:2px solid var(--border);background:#fff;font-family:inherit;color:var(--ink);outline:none;}
   .rec-bar input{flex:1;}
   .rec-bar input:focus,.rec-bar select:focus{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-glow);}
   .rec-count{font-size:18px;color:var(--muted);font-weight:600;white-space:nowrap;}
-  .rec-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;align-content:start;padding:4px 4px 20px;}
+  .rec-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-gap:20px;align-content:start;padding:4px 4px 20px;}
   .rec-card{background:#fff;border-radius:var(--r-md);overflow:hidden;cursor:pointer;border:none;padding:0;text-align:left;
     box-shadow:0 10px 30px -14px rgba(30,24,48,.22);transition:transform .12s;}
   .rec-card:active{transform:scale(.97);}
-  .rec-img{height:170px;background:linear-gradient(135deg,#E3F1FB,#FCE8F2);background-size:cover;background-position:center;}
-  .rec-name{font-family:'Inter',sans-serif;font-weight:700;font-size:20px;padding:12px 16px 4px;line-height:1.2;}
-  .rec-meta{font-size:15px;color:var(--muted);padding:0 16px 14px;font-weight:500;}
+  .rec-img{height:0;padding-bottom:72%;background:linear-gradient(135deg,#E3F1FB,#FCE8F2);background-size:cover;background-position:center;}
+  .rec-name{font-family:'Inter',sans-serif;font-weight:700;font-size:19px;padding:12px 14px 4px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .rec-meta{font-size:14px;color:var(--muted);padding:0 14px 14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rec-card{display:block;width:100%;}
 
-  .modal-bg{position:fixed;inset:0;background:rgba(30,24,48,.45);display:none;align-items:center;justify-content:center;z-index:50;backdrop-filter:blur(4px);}
-  .modal-bg.show{display:flex;}
-  .modal{background:#fff;border-radius:var(--r-lg);width:min(1500px,94vw);height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(30,24,48,.35);}
-  .modal-head{display:flex;align-items:center;gap:20px;padding:22px 26px;border-bottom:1px solid var(--border);}
-  .modal-head .thumb{width:84px;height:84px;border-radius:18px;background-size:cover;background-position:center;flex:none;background-color:var(--accent-soft);}
-  .modal-head h2{margin:0;font-size:34px;letter-spacing:-.02em;}
-  .modal-head .sub{font-size:18px;color:var(--muted);margin-top:4px;font-weight:500;}
-  .scale{margin-left:auto;display:flex;gap:6px;background:#F1F4F9;border-radius:999px;padding:6px;}
-  .scale button{border:none;background:transparent;font-size:20px;font-weight:800;padding:10px 20px;border-radius:999px;cursor:pointer;font-family:'Inter',sans-serif;color:var(--muted);}
+  /* Recipe detail: full screen like the planner (ingredients left, header + steps right) */
+  .rec-page{position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;display:none;background:#F7FAFD;}
+  .rec-page.show{display:-webkit-box;display:flex;}
+  .rec-page .ingredients{width:36%;max-width:620px;flex:none;overflow-y:auto;padding:34px 34px 40px 40px;background:#fff;border-right:1px solid var(--border);-webkit-overflow-scrolling:touch;}
+  .rec-page .right{flex:1;min-width:0;overflow-y:auto;padding:34px 120px 40px 44px;-webkit-overflow-scrolling:touch;}
+  .rp-head{display:flex;align-items:flex-start;margin-bottom:26px;}
+  .rp-photo{width:190px;height:190px;border-radius:24px;background-size:cover;background-position:center;background-color:var(--accent-soft);flex:none;margin-right:26px;box-shadow:0 12px 30px -12px rgba(30,24,48,.35);}
+  .rp-title{font-family:'Inter',sans-serif;font-weight:800;font-size:40px;letter-spacing:-.02em;line-height:1.1;margin:4px 0 8px;}
+  .rp-cats{font-size:19px;color:var(--muted);font-style:italic;margin-bottom:12px;}
+  .rp-meta span{display:inline-block;font-size:19px;color:var(--muted);margin:0 22px 6px 0;}
+  .rp-meta b{color:var(--ink);font-weight:700;margin-right:6px;}
+  .rp-h{font-family:'Inter',sans-serif;font-size:26px;font-weight:800;color:var(--accent);margin:0 0 14px;}
+  .scale{display:inline-flex;background:#EAF2FA;border-radius:999px;padding:6px;margin-bottom:14px;}
+  .scale button{border:none;background:transparent;font-size:21px;font-weight:800;padding:10px 24px;border-radius:999px;cursor:pointer;font-family:'Inter',sans-serif;color:var(--muted);}
+  .scale button + button{margin-left:4px;}
   .scale button.on{background:#fff;color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08);}
-  .close-x{border:none;background:#F1F4F9;width:64px;height:64px;border-radius:50%;font-size:34px;cursor:pointer;flex:none;line-height:1;}
-  .modal-body{flex:1;display:flex;min-height:0;}
-  .modal-body section{overflow-y:auto;padding:22px 28px 30px;}
-  .ingredients{width:38%;border-right:1px solid var(--border);background:#FAFCFE;}
-  .steps{flex:1;}
-  .modal-body h3{font-size:16px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 14px;}
-  .ing{font-size:22px;line-height:1.45;padding:8px 0;border-bottom:1px dashed var(--border);}
-  .ing.hdr{font-weight:800;border:none;padding-top:16px;color:var(--accent);}
-  .step{display:flex;gap:16px;font-size:23px;line-height:1.5;margin-bottom:18px;}
-  .step b{flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif;font-size:20px;}
-  .notes{font-size:19px;color:var(--muted);line-height:1.5;margin-top:24px;white-space:pre-wrap;}
+  .close-x{position:fixed;top:24px;right:28px;border:none;background:#fff;width:72px;height:72px;border-radius:50%;font-size:38px;cursor:pointer;line-height:1;z-index:51;box-shadow:0 8px 24px rgba(30,24,48,.18);color:var(--ink);}
+  .ing{font-size:23px;line-height:1.45;padding:9px 0;}
+  .ing b{font-weight:800;}
+  .ing.hdr{font-weight:800;padding-top:18px;color:var(--accent);}
+  .step{display:flex;font-size:24px;line-height:1.55;margin-bottom:22px;}
+  .step b{flex:none;width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif;font-size:21px;}
+  .notes-h{font-size:16px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:30px 0 8px;}
+  .notes{font-size:20px;color:var(--ink);line-height:1.55;white-space:pre-wrap;}
 
   /* ---- Pairing / errors / admin ---- */
   .center-card{margin:auto;background:#fff;border-radius:var(--r-lg);padding:40px 44px;max-width:720px;text-align:center;box-shadow:0 20px 60px -20px var(--accent-glow);}
@@ -181,19 +199,19 @@
   .banner{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 26px;border-radius:999px;font-size:18px;font-weight:600;z-index:60;opacity:0;transition:opacity .3s;pointer-events:none;max-width:80vw;}
   .banner.show{opacity:.92;}
   #adminHotspot{position:fixed;top:0;left:0;width:90px;height:90px;z-index:70;}
-  .admin{position:fixed;inset:0;background:rgba(30,24,48,.55);z-index:80;display:none;align-items:center;justify-content:center;}
+  .admin{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(30,24,48,.55);z-index:80;display:none;align-items:center;justify-content:center;}
   .admin.show{display:flex;}
   .admin .center-card .btn{display:block;width:100%;}
   .burst{position:fixed;pointer-events:none;z-index:90;font-size:44px;animation:burst 1s ease-out forwards;}
   @keyframes burst{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
   .spin{width:44px;height:44px;border-radius:50%;border:5px solid var(--accent-soft);border-top-color:var(--accent);animation:sp 1s linear infinite;margin:40px auto;}
   @keyframes sp{to{transform:rotate(360deg)}}
-  .dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s;z-index:40;}
+  .dim{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s;z-index:40;}
   .dim.on{opacity:.55;}
 
   @media (max-width:1100px){
     .clock{font-size:48px}.tab{padding:12px 18px;font-size:18px}.kid-name{font-size:28px}.chore .title{font-size:22px}
-    #view-chores{gap:14px}.board{padding:16px}
+    .board{padding:16px}
   }
   @media (orientation:portrait){
     #view-chores,#view-calendar{flex-direction:column;overflow-y:auto}
@@ -240,19 +258,22 @@
   </div>
 </div>
 
-<div class="modal-bg" id="recModal">
-  <div class="modal">
-    <div class="modal-head">
-      <div class="thumb" id="rmThumb"></div>
-      <div style="min-width:0"><h2 id="rmName"></h2><div class="sub" id="rmSub"></div></div>
-      <div class="scale" id="rmScale"><button data-x="1" class="on">1×</button><button data-x="2">2×</button><button data-x="3">3×</button></div>
-      <button class="close-x" id="rmClose" aria-label="Close">×</button>
+<div class="rec-page" id="recModal">
+  <button class="close-x" id="rmClose" aria-label="Close">×</button>
+  <section class="ingredients">
+    <div class="rp-h">Ingredients</div>
+    <div class="scale" id="rmScale"><button data-x="1" class="on">1×</button><button data-x="2">2×</button><button data-x="3">3×</button></div>
+    <div id="rmIng"></div>
+  </section>
+  <section class="right">
+    <div class="rp-head">
+      <div class="rp-photo" id="rmThumb"></div>
+      <div style="min-width:0"><div class="rp-title" id="rmName"></div><div class="rp-cats" id="rmCats"></div><div class="rp-meta" id="rmSub"></div></div>
     </div>
-    <div class="modal-body">
-      <section class="ingredients"><h3>Ingredients</h3><div id="rmIng"></div></section>
-      <section class="steps"><h3>Steps</h3><div id="rmSteps"></div><div class="notes" id="rmNotes"></div></section>
-    </div>
-  </div>
+    <div class="rp-h">Directions</div>
+    <div id="rmSteps"></div>
+    <div id="rmNotes"></div>
+  </section>
 </div>
 
 <div class="admin" id="admin">
@@ -274,6 +295,7 @@
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
+var PEOPLE = KIDS.concat(['David']); // David's column = his HubSpot tasks with no Kid set
 var TZ = 'America/Chicago';
 var CHORE_REFRESH_MS = 60 * 1000;
 var CAL_REFRESH_MS = 10 * 60 * 1000;
@@ -334,7 +356,7 @@ function centralParts(d){
   var o = {}; f.formatToParts(d || new Date()).forEach(function(p){ o[p.type] = p.value; });
   return o;
 }
-function centralHour(){ return Number(new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', hourCycle:'h23' }).format(new Date())); }
+function centralHour(){ var h = Number(new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'2-digit', hour12:false }).format(new Date()).replace(/\D/g, '')); return h === 24 ? 0 : h; }
 function fmtTime(iso){ return new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', minute:'2-digit' }).format(new Date(iso)).replace(':00','').replace(' ',''); }
 function isoToLocalDate(iso){ var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
 function shortDate(iso){ return isoToLocalDate(iso).toLocaleDateString('en-US', { month:'short', day:'numeric' }); }
@@ -366,18 +388,20 @@ function errorCard(title, msg){
 
 function renderChores(){
   var d = state.chores; if(!d) return;
-  var html = KIDS.map(function(kid, i){
+  var html = PEOPLE.map(function(kid, i){
     var k = d.kids[kid] || { open:[], done:[] };
+    var adult = kid === 'David';
     var total = k.open.length + k.done.length;
     var pct = total ? Math.round(k.done.length / total * 100) : 0;
-    var style = '--kid-color:var(--kid-' + kid + ');--kid-soft:var(--kid-' + kid + '-soft);--kid-glow:' + ['rgba(46,137,192,.35)','rgba(61,175,138,.35)','rgba(217,96,154,.35)'][i];
+    var style = '--kid-color:var(--kid-' + kid + ');--kid-soft:var(--kid-' + kid + '-soft);--kid-glow:' + ['rgba(46,137,192,.35)','rgba(61,175,138,.35)','rgba(217,96,154,.35)','rgba(91,77,154,.35)'][i];
     var openHtml = k.open.map(function(t){ return choreRow(t, kid, false); }).join('');
     var doneHtml = k.done.map(function(t){ return choreRow(t, kid, true); }).join('');
     var empty = '';
     if(!k.open.length){
       empty = total
-        ? '<div class="all-done"><div class="big">🌟</div><div class="msg">' + esc(CHEERS[(kid.length + k.done.length) % CHEERS.length]) + '</div><div class="sub">Every chore is checked off today.</div></div>'
-        : '<div class="all-done"><div class="big">☀️</div><div class="msg">No chores today</div><div class="sub">Enjoy the free time!</div></div>';
+        ? '<div class="all-done"><div class="big">🌟</div><div class="msg">' + esc(CHEERS[(kid.length + k.done.length) % CHEERS.length]) + '</div><div class="sub">' + (adult ? 'Every task is checked off today.' : 'Every chore is checked off today.') + '</div></div>'
+        : (adult ? '<div class="all-done"><div class="big">☕</div><div class="msg">Nothing due</div><div class="sub">No tasks due today.</div></div>'
+                 : '<div class="all-done"><div class="big">☀️</div><div class="msg">No chores today</div><div class="sub">Enjoy the free time!</div></div>');
     }
     return '<div class="kid" style="' + style + '">' +
       '<div class="kid-head"><div class="avatar">' + esc(kid[0]) + '</div><div><div class="kid-name">' + esc(kid) + '</div>' +
@@ -412,7 +436,7 @@ function toggleChore(btn){
   renderChores();
   api({ action:'setDone', taskId:id, done:nowDone }).then(function(){
     delete state.pending[id]; renderChores();
-    if(nowDone && !k.open.length) toast('🎉 ' + kid + ' finished every chore!');
+    if(nowDone && !k.open.length) toast('🎉 ' + kid + (kid === 'David' ? ' finished every task!' : ' finished every chore!'));
   }).catch(function(e){
     delete state.pending[id];
     // roll back
@@ -476,22 +500,29 @@ function renderRecipes(){
   $('recCount').textContent = list.length + ' of ' + state.recipes.length;
   $('recGrid').innerHTML = list.length ? list.map(function(r){
     var meta = [(r.categories || [])[0], r.total_time, r.servings].filter(Boolean).join(' · ');
-    return '<button class="rec-card" data-id="' + esc(r.id) + '"><div class="rec-img"' + (r.thumb ? ' style="background-image:url(\'' + r.thumb.replace(/'/g, '%27') + '\')"' : '') + '></div>' +
+    return '<button class="rec-card" data-id="' + esc(r.id) + '"><div class="rec-img"' + (r.thumb ? ' style="background-image:' + esc(bgUrl(r.thumb)) + '"' : '') + '></div>' +
       '<div class="rec-name">' + (r.favorite ? '♥ ' : '') + esc(r.name) + '</div><div class="rec-meta">' + esc(meta || ' ') + '</div></button>';
   }).join('') : '<div class="day-empty" style="font-size:22px">No recipes match.</div>';
 }
 
 var openRecipe = null, recScale = 1;
+function bgUrl(data){ return data ? 'url("' + String(data).replace(/"/g, '%22') + '")' : ''; }
 function showRecipe(id){
   var base = (state.recipes || []).filter(function(r){ return r.id === id; })[0];
+  openRecipe = null;
   $('rmName').textContent = base ? base.name : 'Recipe';
-  $('rmSub').textContent = '';
-  $('rmThumb').style.backgroundImage = base && base.thumb ? 'url(\'' + base.thumb.replace(/'/g, '%27') + '\')' : '';
-  $('rmIng').innerHTML = '<div class="spin"></div>'; $('rmSteps').innerHTML = ''; $('rmNotes').textContent = '';
+  $('rmCats').textContent = base ? (base.categories || []).join(', ') : '';
+  $('rmSub').innerHTML = '';
+  $('rmThumb').style.backgroundImage = bgUrl(base && base.thumb);
+  $('rmIng').innerHTML = '<div class="spin"></div>'; $('rmSteps').innerHTML = ''; $('rmNotes').innerHTML = '';
   recScale = 1; markScale();
   $('recModal').classList.add('show');
-  api({ action:'recipe', id:id }).then(function(r){ openRecipe = r; renderRecipeDetail(); })
-    .catch(function(e){ $('rmIng').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+  $('recModal').querySelector('.ingredients').scrollTop = 0; $('recModal').querySelector('.right').scrollTop = 0;
+  api({ action:'recipe', id:id }).then(function(r){
+    if(!r) throw new Error('Recipe not found');
+    openRecipe = r; renderRecipeDetail();
+    if(r.photo) $('rmThumb').style.backgroundImage = bgUrl(r.photo);
+  }).catch(function(e){ $('rmIng').innerHTML = '<p style="font-size:20px">' + esc(e.message) + '</p>'; });
 }
 
 function markScale(){ Array.prototype.forEach.call($('rmScale').children, function(b){ b.classList.toggle('on', Number(b.getAttribute('data-x')) === recScale); }); }
@@ -521,15 +552,18 @@ function scaleLine(line, x){
 
 function renderRecipeDetail(){
   var r = openRecipe; if(!r) return;
-  $('rmSub').textContent = [r.servings, r.prep_time && ('Prep ' + r.prep_time), r.cook_time && ('Cook ' + r.cook_time), r.total_time && !r.prep_time && ('Total ' + r.total_time)].filter(Boolean).join(' · ');
+  $('rmSub').innerHTML = [['Prep', r.prep_time], ['Cook', r.cook_time], ['Total', !r.prep_time && !r.cook_time ? r.total_time : ''], ['Servings', r.servings ? scaleLine(r.servings, recScale) : '']]
+    .filter(function(x){ return x[1]; }).map(function(x){ return '<span><b>' + esc(x[0]) + '</b>' + esc(x[1]) + '</span>'; }).join('');
   var ing = String(r.ingredients || '').split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
   $('rmIng').innerHTML = ing.length ? ing.map(function(l){
     var hdr = /:$/.test(l) || /^[A-Z][A-Z \-&]+$/.test(l);
-    return '<div class="ing' + (hdr ? ' hdr' : '') + '">' + esc(hdr ? l : scaleLine(l, recScale)) + '</div>';
+    if(hdr) return '<div class="ing hdr">' + esc(l) + '</div>';
+    var scaled = scaleLine(l, recScale), m = scaled.match(/^(\s*[\d½⅓⅔¼¾⅛][\d\s\/\.½⅓⅔¼¾⅛]*)(.*)$/);
+    return '<div class="ing">' + (m ? '<b>' + esc(m[1]) + '</b>' + esc(m[2]) : esc(scaled)) + '</div>';
   }).join('') : '<div class="day-empty">No ingredients listed.</div>';
   var steps = String(r.directions || '').split(/\r?\n+/).map(function(l){ return l.replace(/^\s*(step\s*)?\d+[\.\)]\s*/i, '').trim(); }).filter(Boolean);
   $('rmSteps').innerHTML = steps.length ? steps.map(function(s, i){ return '<div class="step"><b>' + (i + 1) + '</b><div>' + esc(s) + '</div></div>'; }).join('') : '<div class="day-empty">No steps listed.</div>';
-  $('rmNotes').textContent = r.notes || '';
+  $('rmNotes').innerHTML = r.notes ? '<div class="notes-h">Notes</div><div class="notes">' + esc(r.notes) + '</div>' : '';
 }
 
 /* ---------- Navigation, idle reset, admin ---------- */
@@ -575,7 +609,7 @@ function bindAdmin(){
 }
 function openAdmin(){
   var since = state.lastOk ? Math.round((Date.now() - state.lastOk) / 1000) + 's ago' : 'not yet';
-  $('adminInfo').textContent = 'Last sync ' + since + '. ' + (Native ? 'Running in the wall-screen app.' : 'Running in a browser.');
+  $('adminInfo').textContent = 'Last sync ' + since + '. ' + (Native ? 'Running in the wall-screen app.' : 'Running in a browser.') + ' ' + ((navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0]);
   $('admin').classList.add('show');
 }
 
@@ -600,7 +634,6 @@ function init(){
   $('recSearch').addEventListener('input', renderRecipes);
   $('recCat').addEventListener('change', renderRecipes);
   $('rmClose').onclick = function(){ $('recModal').classList.remove('show'); };
-  $('recModal').addEventListener('click', function(e){ if(e.target.id === 'recModal') $('recModal').classList.remove('show'); });
   $('rmScale').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; recScale = Number(b.getAttribute('data-x')); markScale(); renderRecipeDetail(); });
   ['touchstart','mousedown','keydown'].forEach(function(ev){ document.addEventListener(ev, bumpIdle, { passive:true }); });
 
