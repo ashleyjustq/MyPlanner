@@ -15,7 +15,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - read the next 7 days of Family (Sage/Basil), Home (Tangerine) and Church
      (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones
    - read kids' point totals/history (Kid - Points on completed tasks) and the reward list,
-   - read birthdays from the planner, and images in the Drive folder "Family Board Photos" */
+   - read birthdays from the planner, and images in the Drive folder "Family Board Photos"
+   - read this week's planner shopping list, add an item to it, and tick items off
+   - read YouVersion's verse of the day (NLT), cached once a day in planner_data "board_votd"
+   - read the family prayer wall and gratitude list, and heart a gratitude entry
+   A signed-in planner user (Ashley or David, Supabase JWT) can also use the faith actions:
+   read, add, mark answered and remove prayers and gratitude entries; Ashley can also list
+   David's kid-tagged tasks and create new ones (owner David, Home, Kid, Kid - Points). */
 
 // Deployed copy has the real values inline (same as hubspot-tasks); kept out of this public repo.
 const HUBSPOT_TOKEN = "__HUBSPOT_TOKEN__";
@@ -237,6 +243,218 @@ async function getPoints() {
     .map((r: any) => ({ name: String(r.name), points: Number(r.points), emoji: String(r.emoji || "🎁") }))
     .sort((a: any, b: any) => a.points - b.points);
   return { today, weekStart, kids, history: history.slice(0, 25), rewards };
+}
+
+/* ---- Shopping list: the planner's list for this week (planner_data "meals-<Monday>", .shopping) ----
+   Items are {text, done, cat}, same shape the planner uses, so both stay in sync.
+   Department guess rules are copied from the planner (recGuessDept). */
+const SHOP_FRUIT_RE = /\b(banana|apple|grape|clementine|strawberr|blueberr|raspberr|blackberr|kiwi|orange|lime|lemon|pear|peach|plum|mango|pineapple|melon|cherr|berries|fruit)/i;
+const SHOP_DEPT_RULES: [string, RegExp][] = [
+  ['Frozen', /\bfrozen\b/i],
+  ['Fruit', /\b(lemon|lime|orange)s?\b.*\b(juice|zest|peel|rind)|\b(juice|zest|peel|rind)\b.*\b(lemon|lime|orange)|\blimejuice/i],
+  ['Pantry', /\b(vinegar|oil|flour|sugar|salt|powder|dried|spice|seasoning|paprika|cumin|chili flake|pepper flake|black pepper|cinnamon|nutmeg|sauce|broth|stock|bouillon|rice|pasta|noodle|spaghetti|penne|bean|canned|can of|chickpea|lentil|honey|syrup|extract|vanilla|baking|cornstarch|yeast|soy|mayo|mayonnaise|mustard|ketchup|sriracha|salsa|nut|almond|pecan|walnut|peanut|cashew|oat|quinoa|breadcrumb|panko|cocoa|chocolate|tomato paste|diced tomato|crushed tomato|coconut milk|sesame|seed|nori|wasabi|mirin|pickled|caper|olive|puree|raisin|dressing|worcestershire|macaroni|pesto|oregano|coriander|mix|bisquick|cooking spray|cinammon|seaweed|crust)(?:e?s)?\b/i],
+  ['Meat & Seafood', /\b(chicken|beef|pork|turkey|bacon|sausage|salmon|shrimp|prawn|fish|tuna|steak|ground meat|brisket|ham|lamb|crab|scallop|tilapia|cod|chorizo|prosciutto|pancetta|meatball|rib|tenderloin|sea bass|lobster|sashimi|filet|fillet|mignon|roast)(?:e?s)?\b/i],
+  ['Dairy', /\b(milk|cream|butter|cheese|yogurt|egg|sour cream|parmesan|mozzarella|feta|ricotta|cheddar|half[- ]and[- ]half|cottage|ghee)(?:e?s)?\b/i],
+  ['Bakery', /\b(bread|tortilla|bun|roll|pita|baguette|naan|croissant|bagel|english muffin|wrap)(?:e?s)?\b/i],
+  ['Drinks', /\b(wine|vodka|tequila|rum|brandy|bourbon|whiskey|champagne|prosecco|beer|soda|sparkling|cider|amaretto|liqueur|triple sec|grand marnier|juice)(?:e?s)?\b/i],
+  ['Vegetables', /tomato/i],
+  ['Fruit', SHOP_FRUIT_RE],
+  ['Vegetables', /\b(onion|garlic|pepper|jalape|lettuce|spinach|kale|carrot|celery|potato|broccoli|cilantro|parsley|basil|mint|ginger|mushroom|zucchini|cucumber|avocado|scallion|chive|green onion|shallot|cabbage|squash|corn|herb|asparagus|brussel|cauliflower|arugula|romaine|green bean|sweet potato|radish|leek|thyme|rosemary|dill|edamame|bok choy|sprout|pumpkin|sage|tomatillo)(?:e?s)?\b/i]
+];
+function shopGuessDept(text: string) { for (const [d, re] of SHOP_DEPT_RULES) if (re.test(text)) return d; return "Other"; }
+function mondayOf(iso: string) {
+  const d = new Date(iso + "T12:00:00Z");
+  const dow = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+  return d.toISOString().slice(0, 10);
+}
+function emptyWeek() {
+  const meals: Record<string, unknown> = {};
+  ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].forEach((k) => { meals[k] = { breakfast: "", lunch: "", dinner: "", snacks: "" }; });
+  return { meals, shopping: [] as any[] };
+}
+async function shopWeek() {
+  const key = "meals-" + mondayOf(centralToday());
+  const { data, error } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", key).maybeSingle();
+  if (error) throw new Error(error.message);
+  const rec: any = data?.value && typeof data.value === "object" ? data.value : emptyWeek();
+  if (!rec.meals) rec.meals = emptyWeek().meals;
+  rec.shopping = (Array.isArray(rec.shopping) ? rec.shopping : [])
+    .map((it: any) => typeof it === "string" ? { text: it, done: false, cat: "" } : it)
+    .filter((it: any) => it && typeof it === "object");
+  return { key, rec };
+}
+async function saveShopWeek(key: string, rec: unknown) {
+  const { error } = await admin.from("planner_data")
+    .upsert({ user_id: ASHLEY_USER_ID, key, value: rec, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+  if (error) throw new Error(error.message);
+}
+function shopOut(key: string, rec: any) {
+  return { week: key.slice(6), items: rec.shopping.map((it: any, i: number) => ({ i, text: String(it.text || ""), done: !!it.done, cat: it.cat || "" }))
+    .filter((it: any) => it.text.trim()) };
+}
+async function getShopping() { const { key, rec } = await shopWeek(); return shopOut(key, rec); }
+async function addShopping(text: string) {
+  text = text.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!text) return json({ error: "Type an item first" }, 400);
+  const { key, rec } = await shopWeek();
+  const k = text.toLowerCase();
+  const existing = rec.shopping.find((it: any) => String(it.text || "").trim().toLowerCase() === k);
+  if (existing) existing.done = false;
+  else rec.shopping.push({ text, done: false, cat: shopGuessDept(text) });
+  await saveShopWeek(key, rec);
+  return json(shopOut(key, rec));
+}
+async function setShopping(i: number, text: string, done: boolean) {
+  const { key, rec } = await shopWeek();
+  let it = rec.shopping[i];
+  // The planner may have changed the list since the board loaded it: match by name if the slot moved.
+  if (!it || String(it.text || "").trim() !== text.trim()) it = rec.shopping.find((x: any) => String(x.text || "").trim() === text.trim());
+  if (!it) return json({ error: "That item isn't on the list any more", ...shopOut(key, rec) }, 404);
+  it.done = done;
+  await saveShopWeek(key, rec);
+  return json(shopOut(key, rec));
+}
+
+/* ---- Verse of the day: YouVersion's daily pick, in the NLT ---- */
+async function getVerse(refresh: boolean): Promise<unknown> {
+  const today = centralToday();
+  const { data: c } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", "board_votd").maybeSingle();
+  const cached: any = c?.value;
+  if (!refresh && cached && cached.day === today && cached.text) return cached;
+  // YouVersion's own verse-of-the-day list (the same pick bible.com shows), one entry per day of the year.
+  const list = await fetch("https://nodejs.bible.com/api/moments/votd/3.1?version_id=" + VOTD_VERSION_ID, { headers: { "user-agent": UA } })
+    .then((r) => r.ok ? r.json() : null).catch(() => null);
+  const doy = Math.round((Date.parse(today + "T00:00:00Z") - Date.parse(today.slice(0, 4) + "-01-01T00:00:00Z")) / 86400000) + 1;
+  const entry = (list?.votd || []).find((v: any) => v.day === doy);
+  const usfms: string[] = (entry?.usfm || []).slice(0, 4);
+  if (!usfms.length) { if (cached?.text) return cached; throw new Error("No verse of the day found"); }
+  const parts: string[] = [];
+  let first = "";
+  for (const u of usfms) {
+    const html = await fetch(`https://www.bible.com/bible/${VOTD_VERSION_ID}/${u}.${VOTD_VERSION}`, { headers: { "user-agent": UA } }).then((r) => r.ok ? r.text() : "").catch(() => "");
+    const p = html.match(/<p class="text-16 md:text-20[^"]*">([\s\S]*?)<\/p>/);
+    const og = html.match(/<meta property="og:description" content="([^"]*)"/);
+    // The share description holds the verse (cut at ~200 chars); the page's verse paragraph has it whole.
+    const ogT = decodeHtml((og && og[1]) || "").trim();
+    const pT = decodeHtml(((p && p[1]) || "").replace(/<[^>]+>/g, "")).trim();
+    const t = pT && ogT && pT.slice(0, 20) === ogT.slice(0, 20) ? pT : (ogT || pT);
+    if (t) parts.push(t);
+    if (!first) { const tt = html.match(/<meta property="og:title" content="([^"(]*?)\s*\(/); first = tt ? decodeHtml(tt[1]).trim() : ""; }
+  }
+  if (!parts.length) { if (cached?.text) return cached; throw new Error("Couldn't read the verse text"); }
+  let ref = first || usfms[0];
+  if (usfms.length > 1) { const last = usfms[usfms.length - 1].split("."); ref = ref.replace(/:(\d+)$/, (_m, v) => ":" + v + "-" + last[2]); }
+  const out = { day: today, ref, version: VOTD_VERSION, text: parts.join(" "), usfm: usfms };
+  await admin.from("planner_data").upsert({ user_id: ASHLEY_USER_ID, key: "board_votd", value: out, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+  return out;
+}
+const VOTD_VERSION_ID = 116, VOTD_VERSION = "NLT"; // Ashley chose the NLT (Dec 12)
+const UA = "Mozilla/5.0 (FamilyBoard)";
+function decodeHtml(s: string) {
+  return s.replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(Number(d)))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+}
+
+/* ---- Prayer wall + gratitude, shared by the planner's praying-hands tab and the board ----
+   Stored on Ashley's planner_data rows "family_prayers" and "family_gratitude".
+   The planner (Ashley or David, signed in) adds, answers and removes; the board reads
+   them, and kids can heart a gratitude entry (a simple count on the entry). */
+const DAVID_USER_ID = "f111c447-f1ef-49de-8e8a-637c312f78f0";
+const PLANNER_USERS: Record<string, string> = { [ASHLEY_USER_ID]: "Ashley", [DAVID_USER_ID]: "David" };
+async function plannerUser(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "");
+  if (!token || token.split(".").length !== 3) return null;
+  const { data } = await admin.auth.getUser(token).catch(() => ({ data: null as any }));
+  const id = data?.user?.id;
+  return id && PLANNER_USERS[id] ? PLANNER_USERS[id] : null;
+}
+async function readList(key: string): Promise<any[]> {
+  const { data, error } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", key).maybeSingle();
+  if (error) throw new Error(error.message);
+  return Array.isArray(data?.value) ? data!.value : [];
+}
+async function writeList(key: string, list: any[]) {
+  const { error } = await admin.from("planner_data")
+    .upsert({ user_id: ASHLEY_USER_ID, key, value: list, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+  if (error) throw new Error(error.message);
+}
+const cleanText = (s: unknown, n = 400) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+async function getFaith() {
+  const [prayers, gratitude, verse] = await Promise.all([
+    readList("family_prayers"), readList("family_gratitude"), getVerse(false).catch(() => null),
+  ]);
+  return { verse, prayers, gratitude };
+}
+async function faithAction(action: string, body: any, who: string | null) {
+  const isPrayer = action.startsWith("prayer");
+  const key = isPrayer ? "family_prayers" : "family_gratitude";
+  // The board (no signed-in person) may only heart a gratitude entry.
+  if (!who && action !== "gratHeart") return json({ error: "Sign in to the planner to change this" }, 403);
+  const list = await readList(key);
+  const id = String(body.id || "");
+  const item = list.find((x: any) => x && x.id === id);
+  if (action === "prayerAdd" || action === "gratAdd") {
+    const text = cleanText(body.text);
+    if (!text) return json({ error: "Type something first" }, 400);
+    const entry: any = { id: crypto.randomUUID(), text, by: who, at: new Date().toISOString() };
+    if (isPrayer) entry.answered = false; else entry.hearts = 0;
+    list.unshift(entry);
+  } else if (action === "prayerAnswered") {
+    if (!item) return json({ error: "Not found" }, 404);
+    item.answered = !!body.answered; item.answeredAt = item.answered ? new Date().toISOString() : null;
+  } else if (action === "prayerDel" || action === "gratDel") {
+    const i = list.indexOf(item);
+    if (i < 0) return json({ error: "Not found" }, 404);
+    list.splice(i, 1);
+  } else if (action === "gratHeart") {
+    if (!item) return json({ error: "Not found" }, 404);
+    item.hearts = Math.max(0, (Number(item.hearts) || 0) + (body.undo ? -1 : 1));
+  } else return json({ error: "Unknown action" }, 400);
+  await writeList(key, list.slice(0, 200));
+  return json(await getFaith());
+}
+const FAITH_ACTIONS = new Set(["kidTasks", "kidCreate", "faith", "verse", "prayerAdd", "prayerAnswered", "prayerDel", "gratAdd", "gratDel", "gratHeart"]);
+
+/* ---- Kids' chores from the planner (Ashley signed in): list David's kid-tagged tasks and
+   create new ones fully tagged: owner David, project Home, Kid, Kid - Points. ---- */
+const KID_TASK_PIPELINE = { hs_pipeline: "3d314325-1b2a-4225-9388-375f49c57ec3", hs_pipeline_stage: "af0e6a5c-2ea3-4c72-b69f-7c6cb3fdb591", hs_task_type: "TODO" };
+const STATUS_LABELS: Record<string, string> = { NOT_STARTED: "Not Started", IN_PROGRESS: "In Progress", COMPLETED: "Completed", WAITING: "Waiting", DEFERRED: "Missed" };
+async function listKidTasks(fromIso: string, toIso: string) {
+  const rows = await hsSearch([
+    { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+    { propertyName: "kid", operator: "HAS_PROPERTY" },
+    { propertyName: "hs_timestamp", operator: "BETWEEN", value: String(dayStartMs(fromIso)), highValue: String(dayEndMs(toIso)) },
+  ], 10);
+  return rows.map((t: any) => {
+    const k = kidOf(t.properties);
+    const st = t.properties?.hs_task_status || "";
+    return { id: t.id, kid: k?.kid || null, subject: k?.title || t.properties?.hs_task_subject || "Untitled task",
+      done: st === "COMPLETED", status: STATUS_LABELS[st] || st, statusRaw: st, dueIso: centralDate(t.properties?.hs_timestamp),
+      points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body) };
+  }).filter((t: any) => t.kid);
+}
+async function createKidTask(body: any) {
+  const kid = KIDS.find((k) => k.toLowerCase() === String(body.kid || "").toLowerCase());
+  const subject = cleanText(body.subject, 200);
+  const dueIso = /^\d{4}-\d\d-\d\d$/.test(String(body.dueIso || "")) ? String(body.dueIso) : centralToday();
+  const pts = body.points === "" || body.points === null || body.points === undefined ? null : Number(body.points);
+  if (!kid || !subject) return json({ error: "Pick a kid and type the task" }, 400);
+  if (pts !== null && !Number.isFinite(pts)) return json({ error: "Points must be a number" }, 400);
+  const properties: Record<string, string> = {
+    hs_task_subject: subject, hs_task_status: "NOT_STARTED", hs_task_priority: "MEDIUM",
+    hs_timestamp: String(new Date(`${dueIso}T12:00:00${centralOffset(dueIso)}`).getTime()),
+    hubspot_owner_id: DAVID_OWNER_ID, projectclient: "Home", kid, ...KID_TASK_PIPELINE,
+  };
+  if (pts !== null) properties.kid__points = String(Math.round(pts));
+  const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks", {
+    method: "POST", headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ properties }),
+  });
+  if (!r.ok) return json({ error: `HubSpot ${r.status}: ${(await r.text()).slice(0, 300)}` }, 502);
+  const d = await r.json();
+  return json({ success: true, task: { id: d.id, kid, subject, done: false, status: "Not Started", statusRaw: "NOT_STARTED", dueIso, points: pts === null ? null : Math.round(pts), routine: false } });
 }
 
 /* ---- Routines: checklist steps come from the task's notes, one step per line ---- */
@@ -462,11 +680,28 @@ async function getWeather(accessToken: string, params: URLSearchParams, today: s
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  if (!(await keyIsValid(req.headers.get("x-board-key") || ""))) return json({ error: "Not authorized" }, 401);
   let action = "";
   try {
     const body = await req.json().catch(() => ({}));
     action = String(body.action || "");
+    // Two ways in: the wall screen's device key (everything below), or a signed-in planner
+    // user (Ashley or David) for the praying-hands tab only.
+    const boardKey = req.headers.get("x-board-key") || "";
+    const board = boardKey ? await keyIsValid(boardKey) : false;
+    if (!board) {
+      const who = FAITH_ACTIONS.has(action) ? await plannerUser(req) : null;
+      if (!who) return json({ error: "Not authorized" }, 401);
+      if (action === "faith") return json(await getFaith());
+      if (action === "verse") return json(await getVerse(!!body.refresh));
+      if (action === "kidTasks" || action === "kidCreate") {
+        if (who !== "Ashley") return json({ error: "Only Ashley can assign kids' chores" }, 403);
+        if (action === "kidCreate") return await createKidTask(body);
+        const from = /^\d{4}-\d\d-\d\d$/.test(String(body.fromIso)) ? String(body.fromIso) : addDays(centralToday(), -14);
+        const to = /^\d{4}-\d\d-\d\d$/.test(String(body.toIso)) ? String(body.toIso) : addDays(centralToday(), 30);
+        return json({ today: centralToday(), tasks: await listKidTasks(from, to) });
+      }
+      return await faithAction(action, body, who);
+    }
     if (action === "ping") return json({ ok: true });
     if (action === "chores") return json(await getChores());
     if (action === "setStep") return await setStep(String(body.taskId), Number(body.step), !!body.done);
@@ -477,6 +712,12 @@ Deno.serve(async (req) => {
     if (action === "photos") return json(await getPhotos());
     if (action === "photo") return await getPhoto(String(body.id || ""));
     if (action === "calendar") return json(await getCalendar(Math.min(14, Math.max(1, Number(body.days) || 7))));
+    if (action === "shopping") return json(await getShopping());
+    if (action === "shopAdd") return await addShopping(String(body.text || ""));
+    if (action === "shopSet") return await setShopping(Number(body.i), String(body.text || ""), !!body.done);
+    if (action === "verse") return json(await getVerse(!!body.refresh));
+    if (action === "faith") return json(await getFaith());
+    if (action === "gratHeart") return await faithAction(action, body, null);
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
     console.error(`family-board error [${action}]`, e);

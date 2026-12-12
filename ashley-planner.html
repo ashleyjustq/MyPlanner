@@ -1394,6 +1394,25 @@
 
   .app-section{display:none;}
   .app-section.active{display:block;}
+  /* Praying hands: verse, prayer wall, gratitude */
+  .faith-verse{background:linear-gradient(135deg,#fff 0%,#F4F0FB 100%);}
+  .faith-vlabel{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5B4D9A;}
+  .faith-vtext{font-size:24px;font-weight:600;line-height:1.4;color:var(--ink);margin-top:8px;}
+  .faith-vref{font-size:15px;font-weight:600;color:var(--muted);margin-top:10px;}
+  .faith-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:900px){ .faith-cols{grid-template-columns:1fr;} .faith-vtext{font-size:20px;} }
+  .faith-add{display:flex;gap:8px;margin:10px 0 12px;}
+  .faith-add .push-field-input{flex:1;margin:0;}
+  .faith-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:#fff;}
+  .faith-row.answered{background:#E9F6EF;border-color:#CDE9D9;}
+  .faith-body{flex:1;min-width:0;}
+  .faith-text{font-size:15px;line-height:1.4;color:var(--ink);word-wrap:break-word;}
+  .faith-meta{font-size:12px;color:var(--muted);margin-top:3px;}
+  .faith-tag{display:inline-block;margin-left:6px;background:#3DAF8A;color:#fff;border-radius:99px;font-size:10.5px;font-weight:700;padding:2px 8px;letter-spacing:.03em;vertical-align:middle;}
+  .faith-hearts{flex:none;font-size:13px;font-weight:700;color:#D9609A;background:#FCE8F2;border-radius:99px;padding:4px 10px;}
+  .faith-act{flex:none;border:1px solid var(--border);background:#fff;border-radius:999px;font-family:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;cursor:pointer;}
+  .faith-act:hover{color:var(--ink);}
+  .faith-del{flex:none;border:none;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 4px;}
   .sec-title{font-size:26px;font-weight:700;color:var(--ink);margin:6px 4px 14px;letter-spacing:-.01em;}
   .subtabs{display:flex;gap:4px;margin-bottom:12px;background:rgba(255,255,255,.75);border:1px solid rgba(50,40,70,.06);border-radius:999px;padding:5px;box-shadow:var(--shadow-card);}
   .subtab{flex:1;border:none;background:transparent;border-radius:999px;font-family:inherit;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding:10px 6px;cursor:pointer;}
@@ -1468,6 +1487,12 @@
   .kid-add{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;margin-top:8px;align-items:stretch;}
   .kid-add > *{min-width:0;box-sizing:border-box;}
   #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:minmax(0,1fr) auto;}
+  .kid-add.hs{grid-template-columns:minmax(0,1fr) 150px 92px auto;}
+  .kid-pts-in{border:1px solid var(--border);border-radius:999px;padding:0 12px;font-family:inherit;font-size:14px;min-height:42px;background:#fff;color:var(--ink);width:100%;}
+  .kid-pts{font-size:12px;font-weight:700;color:#2F6B47;background:#E3F2E8;border-radius:999px;padding:2px 8px;flex:none;}
+  .kid-routine{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 7px;flex:none;}
+  .kid-hs-note{font-size:11.5px;color:var(--muted);margin-top:6px;}
+  @media (max-width:640px){ .kid-add.hs{grid-template-columns:minmax(0,1fr) 84px;} .kid-add.hs > .kid-due-field{grid-column:1;} }
   /* Due date: a labeled pill; the real date input sits invisibly on top so the native picker opens on tap */
   .kid-due-field{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:999px;padding:0 14px;background:#fff;font-size:14px;color:var(--muted);min-height:42px;overflow:hidden;cursor:pointer;}
   .kid-due-field > span:first-child{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
@@ -1785,6 +1810,7 @@
       <button class="rail-btn" data-sec="plans" title="Plans &amp; upcoming" aria-label="Plans and upcoming"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.6 1-4.8 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.8-4.6 6.6-1z"/></svg></button>
       <button class="rail-btn role-ashley-only" data-sec="meals" title="Meals" aria-label="Meals"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg></button>
       <button class="rail-btn role-ashley-only" data-sec="meds" title="Health" aria-label="Health"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg></button>
+      <button class="rail-btn" data-sec="faith" title="Prayer &amp; gratitude" aria-label="Prayer and gratitude"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13V5.5c0-1.1-.9-2-2-2-.8 0-1.4.5-1.8 1.2L5.6 11 3 14.2l4.5 5.3 3-3.1c1-1 1.5-2.2 1.5-3.4z"/><path d="M12 13V5.5c0-1.1.9-2 2-2 .8 0 1.4.5 1.8 1.2l2.6 6.3 2.6 3.2-4.5 5.3-3-3.1c-1-1-1.5-2.2-1.5-3.4z"/></svg></button>
       <button class="rail-btn rail-more-btn" id="railMoreBtn" title="More" aria-label="More"><svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg></button>
     </div>
     <div class="rail-bottom" id="railBottom">
@@ -2289,7 +2315,7 @@
       <div class="card">
         <div class="card-title-row">
           <div class="card-title" style="font-size:19px;">Kids</div>
-          <div class="field-inline">kept in your planner</div>
+          <div class="field-inline">chores sync with HubSpot and the family board</div>
         </div>
         <div id="delegKids"></div>
         <div class="kid-add" style="margin-top:12px;">
@@ -2323,6 +2349,25 @@
       </div>
       <div class="add-row"><button class="add-btn" id="plansAddBtn" type="button">+ add plan page</button></div>
     </div>
+  </div>
+
+  <!-- ============ PRAYING HANDS: verse, prayer wall, gratitude (shared with the family board) ============ -->
+  <div class="app-section" id="sec-faith">
+    <div class="sec-title">Prayer &amp; Gratitude</div>
+    <div class="card faith-verse" id="faithVerse"><div class="empty-hint">Loading the verse of the day…</div></div>
+    <div class="faith-cols">
+      <div class="card">
+        <div class="card-title-row"><div class="card-title" style="font-size:19px;">🙏 Prayer wall</div><div class="field-inline">Shows on the family board</div></div>
+        <div class="faith-add"><input type="text" id="prayerInput" class="push-field-input" placeholder="Add a prayer request" maxlength="400" autocomplete="off"><button class="rec-btn" id="prayerAddBtn" type="button">Add</button></div>
+        <div id="prayerList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title-row"><div class="card-title" style="font-size:19px;">💛 What we're grateful for</div><div class="field-inline">Kids can ♥ it on the board</div></div>
+        <div class="faith-add"><input type="text" id="gratInput" class="push-field-input" placeholder="Add something we're grateful for" maxlength="400" autocomplete="off"><button class="rec-btn" id="gratAddBtn" type="button">Add</button></div>
+        <div id="gratList"></div>
+      </div>
+    </div>
+    <div class="push-modal-error" id="faithErr"></div>
   </div>
 
   <!-- ============ MEALS ============ -->
@@ -3829,12 +3874,50 @@ const saveWeekDebounced  = debounce(()=>sset(currentWeekKey, weekData), 500);
    underlying record — editing either one saves to the same storage key, and
    if both happen to be showing the same week right now, they stay aliased to
    the same in-memory object so the other view refreshes immediately too. */
+/* The family board can add items to this week's shopping list (planner_data "meals-<Monday>").
+   Before saving a week, pick up items the board added since this page loaded that week, so an
+   open planner never wipes them. Items this page has already seen (and maybe renamed or
+   deleted) are left alone. */
+const shopSeen = {}; // key -> Set of lowercased item texts this page has seen
+function shopTextOf(it){ return String((typeof it==='string' ? it : (it && it.text)) || '').trim().toLowerCase(); }
+function noteShopSeen(key, rec){
+  const seen = shopSeen[key] || (shopSeen[key] = new Set());
+  ((rec && rec.shopping) || []).forEach(it=>{ const t=shopTextOf(it); if(t) seen.add(t); });
+}
+async function mergeBoardShopping(key, rec){
+  const seen = shopSeen[key];
+  if(!seen || !rec) return 0;
+  const remote = await sget(key);
+  if(!remote || !Array.isArray(remote.shopping)) return 0;
+  if(!Array.isArray(rec.shopping)) rec.shopping = [];
+  const local = new Set(rec.shopping.map(shopTextOf));
+  let added = 0;
+  remote.shopping.forEach(it=>{
+    const t = shopTextOf(it);
+    if(!t || seen.has(t) || local.has(t)) return;
+    rec.shopping.push({ text: String(it.text||it).trim(), done: !!(it && it.done), cat: (it && it.cat) || 'Other' });
+    local.add(t); added++;
+  });
+  return added;
+}
+async function saveMealsWithBoard(key, rec){
+  let added = 0;
+  try{ added = await mergeBoardShopping(key, rec); }catch(e){ console.warn('shopping merge', e); }
+  noteShopSeen(key, rec);
+  if(added && key === currentMealsKey && mealsData === rec) renderShoppingList();
+  return sset(key, rec);
+}
+// Coming back to the planner: show anything the board added meanwhile.
+document.addEventListener('visibilitychange', async ()=>{
+  if(document.hidden || !currentUser || !mealsData || !currentMealsKey) return;
+  try{ const n = await mergeBoardShopping(currentMealsKey, mealsData); noteShopSeen(currentMealsKey, mealsData); if(n) renderShoppingList(); }catch(e){}
+});
 const saveMealsDebounced = debounce(()=>{
-  sset(currentMealsKey, mealsData);
+  saveMealsWithBoard(currentMealsKey, mealsData);
   if(dayMealsKey === currentMealsKey){ dayMealsData = mealsData; renderDayMealsTableIfVisible(); }
 }, 500);
 const saveDayMealsDebounced = debounce(()=>{
-  sset(dayMealsKey, dayMealsData);
+  saveMealsWithBoard(dayMealsKey, dayMealsData);
   if(currentMealsKey === dayMealsKey){ mealsData = dayMealsData; renderMeals(); }
 }, 500);
 
@@ -3994,6 +4077,7 @@ async function loadDay(){
     dayMealsData = mealsData; // same week already loaded on the Week tab — share it live
   }else{
     dayMealsData = (await sget(dayMealsKey)) || seedMeals(weekMonIso);
+    noteShopSeen(dayMealsKey, dayMealsData);
   }
 
   renderDay();
@@ -4061,6 +4145,7 @@ async function loadWeek(){
     mealsData = dayMealsData; // same week the Day tab is showing — share it live
   }else{
     mealsData = (await sget(currentMealsKey)) || seedMeals(iso);
+    noteShopSeen(currentMealsKey, mealsData);
   }
 
   weekDayTypes = await loadWeekDayTypes(weekViewDate);
@@ -7033,6 +7118,7 @@ function showSection(sec, sub){
   closeDrawer();
   window.scrollTo({top:0});
   if(sec==='plans') renderPlansSection();
+  if(sec==='faith') loadFaith();
   if(sec==='meals' || sec==='meds' || sec==='tasks') showSub(sec, sub || currentSubs[sec]);
 }
 async function showSub(sec, sub){
@@ -7062,10 +7148,86 @@ async function showSub(sec, sub){
     }
   }
 }
+/* ---------- Praying hands: verse of the day, prayer wall, gratitude ----------
+   Shared with the family board through the family-board edge function (signed-in
+   Ashley or David). Data: planner_data "family_prayers" and "family_gratitude" on
+   Ashley's account; the verse is YouVersion's daily pick in the NLT ("board_votd"). */
+let faithData=null, faithBusy=false;
+async function faithCall(body){
+  const { data, error } = await sb.functions.invoke('family-board', { body });
+  if(error){
+    let msg = error.message || 'Request failed';
+    try{ const j = await error.context.json(); if(j && j.error) msg = j.error; }catch(_){}
+    throw new Error(msg);
+  }
+  return data;
+}
+async function loadFaith(){
+  const err=document.getElementById('faithErr'); err.textContent='';
+  if(!faithData){ document.getElementById('prayerList').innerHTML='<div class="empty-hint">Loading…</div>'; document.getElementById('gratList').innerHTML=''; }
+  try{ faithData = await faithCall({ action:'faith' }); drawFaith(); }
+  catch(e){ err.textContent='Couldn\'t load prayer & gratitude: '+e.message; }
+}
+function faithWhen(x){
+  const d = x.at ? new Date(x.at) : null;
+  return [x.by||'', d && !isNaN(d) ? d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
+}
+function drawFaith(){
+  const d=faithData||{}; const v=d.verse;
+  const vEl=document.getElementById('faithVerse');
+  vEl.innerHTML = v && v.text
+    ? '<div class="faith-vlabel">Verse of the day</div><div class="faith-vtext">'+escapeHtml(v.text)+'</div><div class="faith-vref">'+escapeHtml(v.ref)+' ('+escapeHtml(v.version||'NLT')+')</div>'
+    : '<div class="empty-hint">The verse of the day isn\'t available right now.</div>';
+  const pl=document.getElementById('prayerList'); pl.innerHTML='';
+  const prayers=(d.prayers||[]).slice().sort((a,b)=>(a.answered?1:0)-(b.answered?1:0));
+  if(!prayers.length) pl.innerHTML='<div class="empty-hint">No prayer requests yet.</div>';
+  prayers.forEach(p=>{
+    const row=document.createElement('div'); row.className='faith-row'+(p.answered?' answered':'');
+    row.innerHTML='<div class="faith-body"><div class="faith-text"></div><div class="faith-meta"></div></div>';
+    row.querySelector('.faith-text').textContent=p.text;
+    if(p.answered){ const t=document.createElement('span'); t.className='faith-tag'; t.textContent='ANSWERED'; row.querySelector('.faith-text').appendChild(t); }
+    row.querySelector('.faith-meta').textContent=faithWhen(p);
+    const ans=document.createElement('button'); ans.type='button'; ans.className='faith-act'; ans.textContent=p.answered?'Undo answered':'Answered';
+    ans.onclick=()=>faithDo({ action:'prayerAnswered', id:p.id, answered:!p.answered });
+    const del=document.createElement('button'); del.type='button'; del.className='faith-del'; del.title='Remove'; del.setAttribute('aria-label','Remove'); del.textContent='×';
+    del.onclick=()=>{ if(confirm('Remove this prayer request from the planner and the family board?')) faithDo({ action:'prayerDel', id:p.id }); };
+    row.append(ans, del); pl.appendChild(row);
+  });
+  const gl=document.getElementById('gratList'); gl.innerHTML='';
+  const grat=d.gratitude||[];
+  if(!grat.length) gl.innerHTML='<div class="empty-hint">Nothing yet. What are we thankful for today?</div>';
+  grat.forEach(g=>{
+    const row=document.createElement('div'); row.className='faith-row';
+    row.innerHTML='<div class="faith-body"><div class="faith-text"></div><div class="faith-meta"></div></div><span class="faith-hearts"></span>';
+    row.querySelector('.faith-text').textContent=g.text;
+    row.querySelector('.faith-meta').textContent=faithWhen(g);
+    row.querySelector('.faith-hearts').textContent='♥ '+(Number(g.hearts)||0);
+    const del=document.createElement('button'); del.type='button'; del.className='faith-del'; del.title='Remove'; del.setAttribute('aria-label','Remove'); del.textContent='×';
+    del.onclick=()=>{ if(confirm('Remove this from the planner and the family board?')) faithDo({ action:'gratDel', id:g.id }); };
+    row.appendChild(del); gl.appendChild(row);
+  });
+}
+async function faithDo(body){
+  if(faithBusy) return; faithBusy=true;
+  const err=document.getElementById('faithErr'); err.textContent='';
+  try{ faithData = await faithCall(body); drawFaith(); return true; }
+  catch(e){ err.textContent='Couldn\'t save that: '+e.message; return false; }
+  finally{ faithBusy=false; }
+}
+function initFaith(){
+  const hook=(inputId, btnId, action)=>{
+    const inp=document.getElementById(inputId), btn=document.getElementById(btnId);
+    const go=async()=>{ const text=inp.value.trim(); if(!text) return; if(await faithDo({ action, text })) inp.value=''; };
+    btn.onclick=go; inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
+  };
+  hook('prayerInput','prayerAddBtn','prayerAdd');
+  hook('gratInput','gratAddBtn','gratAdd');
+}
 // Kept under its old name: existing code calls closeDrawer() after menu actions.
 function closeDrawer(){ const r=document.getElementById('appRail'); if(r) r.classList.remove('more-open','backup-open'); }
 
 function initNav(){
+  initFaith();
   document.querySelectorAll('.rail-btn[data-sec]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.sec)));
   document.querySelectorAll('.subtabs[data-for]').forEach(t=>t.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>showSub(t.dataset.for, b.dataset.sub))));
   const rail=document.getElementById('appRail');
@@ -7494,6 +7656,7 @@ async function loadDelegDavid(){
     const { data, error } = await sb.functions.invoke('hubspot-tasks', { body:{ action:'listAll', viewAs:'david', quarterStart: isoDate(new Date(year,(qNum-1)*3,1)), quarterEnd: isoDate(new Date(year,qNum*3,0)) } });
     if(error || (data && data.error) || !Array.isArray(data)) throw error || new Error((data&&data.error)||'Unexpected response');
     delegDavid=data;
+    await loadKidHs(isoDate(new Date(year,(qNum-1)*3,1)), isoDate(new Date(year,qNum*3,0)));
   }catch(e){ console.error('delegated: David tasks', e); delegDavid=[]; document.getElementById('delegDavidErr').textContent='Couldn\'t load David\'s tasks: '+(e.message||e); }
   renderDelegDavid();
 }
@@ -7503,7 +7666,9 @@ function renderDelegDavid(){
   document.querySelectorAll('#delegFilter .subtab').forEach(b=>b.classList.toggle('active', b.dataset.f===delegFilter));
   if(delegDavid===null){ stats.innerHTML=''; body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Loading…</td></tr>'; return; }
   const todayIso=isoDate(stripTime(new Date()));
-  const open=delegDavid.filter(t=>!taskIsDone(t)), done=delegDavid.filter(t=>taskIsDone(t));
+  // Kids' chores (David-owned tasks with a Kid set) live in the Kids card below, not here.
+  const davidOnly = kidHs ? delegDavid.filter(t=>!kidHsIds.has(String(t.id))) : delegDavid;
+  const open=davidOnly.filter(t=>!taskIsDone(t)), done=davidOnly.filter(t=>taskIsDone(t));
   const overdue=open.filter(t=>t.dueIso && t.dueIso<todayIso);
   stats.innerHTML='';
   [['Open',open.length,''],['Overdue',overdue.length,overdue.length?'bad':''],['Done',done.length,'good']].forEach(([k,v,c])=>{
@@ -7511,21 +7676,103 @@ function renderDelegDavid(){
   });
   let list = delegFilter==='open' ? open.slice().sort((a,b)=>(a.dueIso||'9999').localeCompare(b.dueIso||'9999'))
            : delegFilter==='done' ? done.slice().sort((a,b)=>(b.dueIso||'').localeCompare(a.dueIso||''))
-           : delegDavid.slice().sort((a,b)=>(a.dueIso||'9999').localeCompare(b.dueIso||'9999'));
+           : davidOnly.slice().sort((a,b)=>(a.dueIso||'9999').localeCompare(b.dueIso||'9999'));
   if(!list.length){ body.innerHTML='<tr><td colspan="5" class="my-tasks-empty">Nothing here.</td></tr>'; return; }
   const LIMIT=25, shown = delegShowAll ? list : list.slice(0,LIMIT);
   shown.forEach(t=>body.appendChild(buildMyTaskRow(t, delegDavid, 'david', renderDelegDavid)));
   if(list.length>LIMIT){ const b=document.createElement('button'); b.className='add-btn'; b.type='button'; b.textContent = delegShowAll ? 'Show fewer' : 'Show all '+list.length; b.onclick=()=>{ delegShowAll=!delegShowAll; renderDelegDavid(); }; more.appendChild(b); }
 }
 
-/* ---- Kids (planner-only lists) ---- */
+/* ---- Kids' chores in HubSpot (same tasks the family board shows) ----
+   A kid chore = a task owned by David with the Kid property set (and Kid - Points).
+   Listed and created through the family-board edge function (Ashley signed in). */
+const HS_KIDS=['Anthony','Daniel','Arabelle'];
+let kidHs=null, kidHsIds=new Set(), kidHsErr='', kidHsShowAll={};
+async function loadKidHs(fromIso, toIso){
+  try{
+    const { data, error } = await sb.functions.invoke('family-board', { body:{ action:'kidTasks', fromIso, toIso } });
+    if(error || !data || data.error || !Array.isArray(data.tasks)) throw error || new Error((data&&data.error)||'Unexpected response');
+    kidHs=data.tasks; kidHsErr='';
+  }catch(e){ console.error('kid tasks', e); kidHsErr='Couldn\'t load the kids\' HubSpot chores: '+(e.message||e); if(!kidHs) kidHs=null; }
+  kidHsIds=new Set((kidHs||[]).map(t=>String(t.id)));
+  if(kidsData) renderKids();
+}
+function hsKidCard(name, todayIso){
+  const card=document.createElement('div'); card.className='kid-card';
+  const mine=(kidHs||[]).filter(t=>t.kid===name);
+  const wk=kidsWeekStart();
+  const open=mine.filter(t=>!t.done && t.statusRaw!=='DEFERRED' && (t.dueIso||'')>=todayIso).sort((a,b)=>(a.dueIso||'').localeCompare(b.dueIso||''));
+  const doneWk=mine.filter(t=>t.done && (t.dueIso||'')>=wk).length;
+  const missedWk=mine.filter(t=>t.statusRaw==='DEFERRED' && (t.dueIso||'')>=wk).length;
+  const head=document.createElement('div'); head.className='kid-head';
+  head.innerHTML='<div class="kid-name"></div><div class="kid-meta"></div>';
+  head.querySelector('.kid-name').textContent=name;
+  head.querySelector('.kid-meta').textContent = kidHs ? (open.filter(t=>t.dueIso===todayIso).length+' due today · '+doneWk+' done · '+missedWk+' missed this week') : '';
+  card.appendChild(head);
+  const list=document.createElement('div');
+  if(!kidHs){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent=kidHsErr||'Loading…'; list.appendChild(e); }
+  else{
+    const LIMIT=6, shown=kidHsShowAll[name]?open:open.slice(0,LIMIT);
+    shown.forEach(t=>list.appendChild(hsKidRow(t, todayIso)));
+    if(!open.length){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent='Nothing assigned from today on.'; list.appendChild(e); }
+    if(open.length>LIMIT){ const b=document.createElement('button'); b.type='button'; b.className='add-btn'; b.textContent=kidHsShowAll[name]?'Show fewer':'Show all '+open.length; b.onclick=()=>{ kidHsShowAll[name]=!kidHsShowAll[name]; renderKids(); }; list.appendChild(b); }
+  }
+  card.appendChild(list);
+  // add: task, due, points -> HubSpot (owner David, Home, Kid, Kid - Points)
+  const add=document.createElement('div'); add.className='kid-add hs';
+  const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder='Assign something to '+name+'…';
+  const dueWrap=document.createElement('label'); dueWrap.className='kid-due-field';
+  const dueLbl=document.createElement('span'); dueLbl.textContent='Due';
+  const due=document.createElement('input'); due.type='date'; due.setAttribute('aria-label','Due date');
+  const dueTxt=document.createElement('span'); dueTxt.className='kid-due-txt'; dueTxt.textContent='Today';
+  due.onchange=()=>{ dueTxt.textContent = due.value ? new Date(due.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Today'; dueWrap.classList.toggle('has', !!due.value); };
+  dueWrap.append(dueLbl, dueTxt, due);
+  const pts=document.createElement('input'); pts.type='number'; pts.inputMode='numeric'; pts.className='kid-pts-in'; pts.placeholder='Points'; pts.setAttribute('aria-label','Points');
+  const btn=document.createElement('button'); btn.className='rec-btn primary'; btn.type='button'; btn.textContent='Add';
+  const msg=document.createElement('div'); msg.className='kid-hs-note';
+  const doAdd=async()=>{
+    const v=inp.value.trim(); if(!v || btn.disabled) return;
+    btn.disabled=true; btn.textContent='Adding…'; msg.textContent='';
+    try{
+      const { data, error } = await sb.functions.invoke('family-board', { body:{ action:'kidCreate', kid:name, subject:v, dueIso: due.value || todayIso, points: pts.value } });
+      if(error || !data || data.error || !data.task) throw error || new Error((data&&data.error)||'Unexpected response');
+      (kidHs=kidHs||[]).push(data.task); kidHsIds.add(String(data.task.id));
+      renderKids();
+    }catch(e){
+      let m=e.message||String(e); try{ const j=await e.context.json(); if(j&&j.error) m=j.error; }catch(_){}
+      btn.disabled=false; btn.textContent='Add'; msg.textContent='Couldn\'t add it to HubSpot: '+m;
+    }
+  };
+  btn.onclick=doAdd; inp.onkeydown=e=>{ if(e.key==='Enter') doAdd(); };
+  add.append(inp,dueWrap,pts,btn); card.appendChild(add); card.appendChild(msg);
+  return card;
+}
+function hsKidRow(t, todayIso){
+  const row=document.createElement('div'); row.className='task-row kid-task';
+  const chk=document.createElement('div'); chk.className='chk'+(t.done?' checked':'');
+  chk.onclick=async()=>{
+    const want=!t.done; t.done=want; renderKids();
+    const ok=await updateHubspotTaskStatus(t.id, want, 'david');
+    if(!ok){ t.done=!want; renderKids(); alert('Could not update this chore in HubSpot.'); }
+  };
+  const txt=document.createElement('div'); txt.className='kid-text'+(t.done?' done':''); txt.textContent=t.subject;
+  row.append(chk,txt);
+  if(t.routine){ const r=document.createElement('span'); r.className='kid-routine'; r.textContent='routine'; row.appendChild(r); }
+  if(t.points){ const p=document.createElement('span'); p.className='kid-pts'; p.textContent=(t.points>0?'+':'')+t.points+' pts'; row.appendChild(p); }
+  if(t.dueIso){ const d=document.createElement('span'); d.className='kid-due'; d.textContent = t.dueIso===todayIso ? 'Today' : new Date(t.dueIso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); row.appendChild(d); }
+  return row;
+}
+
+/* ---- Kids (planner-only lists for anyone else you add) ---- */
 async function loadKids(){ const r=await sget('delegated-kids'); kidsData = (r && Array.isArray(r.people)) ? r : {people:[]}; }
 function saveKids(){ sset('delegated-kids', kidsData); }
 function kidsWeekStart(){ return isoDate(mondayOfWeek(stripTime(new Date()))); }
 function renderKids(){
   const wrap=document.getElementById('delegKids'); wrap.innerHTML='';
   const todayIso=isoDate(stripTime(new Date())), wk=kidsWeekStart();
+  HS_KIDS.forEach(name=>wrap.appendChild(hsKidCard(name, todayIso)));
   kidsData.people.forEach((p,pi)=>{
+    if(HS_KIDS.includes(p.name)) return; // shown above from HubSpot
     const card=document.createElement('div'); card.className='kid-card';
     const open=p.tasks.filter(t=>!t.done), doneWk=p.tasks.filter(t=>t.done && (t.doneAt||'')>=wk);
     const head=document.createElement('div'); head.className='kid-head';
