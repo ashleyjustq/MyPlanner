@@ -14,6 +14,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - read Ashley's recipes (read-only)
    - read the next 7 days of Family (Sage/Basil), Home (Tangerine) and Church
      (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones
+   - read kids' point totals/history (Kid - Points on completed tasks) and the reward list,
    - read birthdays from the planner, and images in the Drive folder "Family Board Photos" */
 
 // Deployed copy has the real values inline (same as hubspot-tasks); kept out of this public repo.
@@ -82,7 +83,7 @@ function addDays(d: string, n: number) {
 }
 
 /* ---- HubSpot ---- */
-const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid"];
+const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points"];
 async function hsSearch(filters: unknown[], maxPages = 5) {
   const out: any[] = [];
   let after: string | undefined;
@@ -131,7 +132,7 @@ async function getChores() {
     const k = kidOf(t.properties) || { kid: "David", title: String(t.properties?.hs_task_subject || "Untitled task") };
     const dueIso = centralDate(t.properties?.hs_timestamp);
     kids[k.kid][isDone ? "done" : "open"].push({
-      id: t.id, title: k.title, dueIso, overdue: !isDone && !!dueIso && dueIso < today,
+      id: t.id, title: k.title, dueIso, overdue: !isDone && !!dueIso && dueIso < today, points: pointsOf(t.properties),
       _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0,
     });
   };
@@ -145,6 +146,44 @@ async function getChores() {
     }
   }
   return { today, kids };
+}
+
+/* ---- Points: "Kid - Points" (kid__points) on completed kid tasks. A bonus is a completed
+   task whose title is the reason; a redemption is one with negative points. ---- */
+function pointsOf(props: any): number | null {
+  const n = Number(props?.kid__points);
+  return props?.kid__points === null || props?.kid__points === undefined || props?.kid__points === "" || !Number.isFinite(n) ? null : n;
+}
+async function getPoints() {
+  const today = centralToday();
+  const rows = await hsSearch([
+    { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+    { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
+    { propertyName: "kid__points", operator: "HAS_PROPERTY" },
+  ], 20);
+  const kids: Record<string, { total: number; week: number }> = {};
+  KIDS.forEach((k) => (kids[k] = { total: 0, week: 0 }));
+  // Week = Monday through today, Central time.
+  const dow = new Date(today + "T12:00:00Z").getUTCDay();
+  const weekStart = addDays(today, -((dow + 6) % 7));
+  const history: any[] = [];
+  for (const t of rows) {
+    const k = kidOf(t.properties);
+    const pts = pointsOf(t.properties);
+    if (!k || pts === null || pts === 0) continue;
+    const dateIso = centralDate(t.properties?.hs_task_completion_date) || centralDate(t.properties?.hs_timestamp) || today;
+    kids[k.kid].total += pts;
+    if (dateIso >= weekStart && pts > 0) kids[k.kid].week += pts;
+    history.push({ title: k.title, kid: k.kid, points: pts, dateIso, _ts: new Date(t.properties?.hs_task_completion_date || t.properties?.hs_timestamp || 0).getTime() || 0 });
+  }
+  history.sort((a, b) => b._ts - a._ts);
+  history.forEach((h) => delete h._ts);
+  const { data: rw } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", "board_rewards").maybeSingle();
+  const rewards = (Array.isArray(rw?.value) ? rw!.value : [])
+    .filter((r: any) => r && r.name && Number(r.points) > 0)
+    .map((r: any) => ({ name: String(r.name), points: Number(r.points), emoji: String(r.emoji || "🎁") }))
+    .sort((a: any, b: any) => a.points - b.points);
+  return { today, weekStart, kids, history: history.slice(0, 25), rewards };
 }
 
 async function setChoreDone(taskId: string, done: boolean) {
@@ -338,6 +377,7 @@ Deno.serve(async (req) => {
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
     if (action === "recipes") return json(await getRecipes());
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
+    if (action === "points") return json(await getPoints());
     if (action === "photos") return json(await getPhotos());
     if (action === "photo") return await getPhoto(String(body.id || ""));
     if (action === "calendar") return json(await getCalendar(Math.min(14, Math.max(1, Number(body.days) || 7))));
