@@ -1401,7 +1401,11 @@
   .faith-vref{font-size:15px;font-weight:600;color:var(--muted);margin-top:10px;}
   .faith-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
   @media (max-width:900px){ .faith-cols{grid-template-columns:1fr;} .faith-vtext{font-size:20px;} }
-  .faith-add{display:flex;gap:8px;margin:10px 0 12px;}
+  .faith-add{display:flex;gap:8px;margin:6px 0 12px;}
+  .faith-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;}
+  .faith-who .fw-l{font-size:12px;color:var(--muted,#7D7893);font-weight:600;margin-right:2px;}
+  .faith-who button{border:1px solid var(--border,#E4E9F2);background:transparent;color:inherit;font:600 13px Inter,sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer;min-height:32px;}
+  .faith-who button.on{background:var(--accent,#2E89C0);border-color:var(--accent,#2E89C0);color:#fff;}
   .faith-add .push-field-input{flex:1;margin:0;}
   .faith-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:#fff;}
   .faith-row.answered{background:#E9F6EF;border-color:#CDE9D9;}
@@ -2358,11 +2362,13 @@
     <div class="faith-cols">
       <div class="card">
         <div class="card-title-row"><div class="card-title" style="font-size:19px;">🙏 Prayer wall</div><div class="field-inline">Shows on the family board</div></div>
+        <div class="faith-who" data-for="prayer"></div>
         <div class="faith-add"><input type="text" id="prayerInput" class="push-field-input" placeholder="Add a prayer request" maxlength="400" autocomplete="off"><button class="rec-btn" id="prayerAddBtn" type="button">Add</button></div>
         <div id="prayerList"></div>
       </div>
       <div class="card">
         <div class="card-title-row"><div class="card-title" style="font-size:19px;">💛 What we're grateful for</div><div class="field-inline">Kids can ♥ it on the board</div></div>
+        <div class="faith-who" data-for="grat"></div>
         <div class="faith-add"><input type="text" id="gratInput" class="push-field-input" placeholder="Add something we're grateful for" maxlength="400" autocomplete="off"><button class="rec-btn" id="gratAddBtn" type="button">Add</button></div>
         <div id="gratList"></div>
       </div>
@@ -7180,9 +7186,10 @@ async function loadFaith(){
 }
 function faithWhen(x){
   const d = x.at ? new Date(x.at) : null;
-  return [x.by||'', d && !isNaN(d) ? d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
+  return [x.by?'Added by '+x.by:'', d && !isNaN(d) ? d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
 }
 function drawFaith(){
+  drawFaithWho('prayer'); drawFaithWho('grat');
   const d=faithData||{}; const v=d.verse;
   const vEl=document.getElementById('faithVerse');
   vEl.innerHTML = v && v.text
@@ -7224,10 +7231,24 @@ async function faithDo(body){
   catch(e){ err.textContent='Couldn\'t save that: '+e.message; return false; }
   finally{ faithBusy=false; }
 }
+// "From": who the prayer/gratitude is from (a kid may have told Ashley). Defaults to whoever is signed in.
+const FAITH_FAMILY=['Ashley','David','Anthony','Daniel','Arabelle'];
+const faithBy={};
+function faithMe(){ return currentUser && /^david@/i.test(currentUser.email||'') ? 'David' : 'Ashley'; }
+function drawFaithWho(kind){
+  const box=document.querySelector('.faith-who[data-for="'+kind+'"]'); if(!box) return;
+  if(!faithBy[kind]) faithBy[kind]=faithMe();
+  box.innerHTML='<span class="fw-l">From</span>'+FAITH_FAMILY.map(n=>'<button type="button" data-who="'+n+'"'+(n===faithBy[kind]?' class="on"':'')+'>'+n+'</button>').join('');
+}
 function initFaith(){
+  document.querySelectorAll('.faith-who').forEach(box=>{
+    box.addEventListener('click',e=>{ const b=e.target.closest('button[data-who]'); if(!b) return; faithBy[box.dataset.for]=b.dataset.who; drawFaithWho(box.dataset.for); });
+  });
   const hook=(inputId, btnId, action)=>{
     const inp=document.getElementById(inputId), btn=document.getElementById(btnId);
-    const go=async()=>{ const text=inp.value.trim(); if(!text) return; if(await faithDo({ action, text })) inp.value=''; };
+    const kind=action==='prayerAdd'?'prayer':'grat';
+    const go=async()=>{ const text=inp.value.trim(); if(!text) return;
+      if(await faithDo({ action, text, by: faithBy[kind]||faithMe() })){ inp.value=''; faithBy[kind]=faithMe(); drawFaithWho(kind); } };
     btn.onclick=go; inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
   };
   hook('prayerInput','prayerAddBtn','prayerAdd');
