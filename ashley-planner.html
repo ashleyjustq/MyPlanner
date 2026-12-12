@@ -1390,6 +1390,7 @@
     .rail-backup-btn{display:none !important;}
     .rail.more-open .rail-backup{display:flex;flex-direction:column;gap:2px;}
     .saved-note{bottom:calc(76px + env(safe-area-inset-bottom)) !important;}
+    body.kb-open .rail{display:none;}
   }
 
   .app-section{display:none;}
@@ -3411,6 +3412,32 @@ function mondayOfWeek(d){
 }
 function fmtLong(d){ return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}); }
 const PHONE_DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+/* iPhone Safari: after the keyboard closes, the fixed bottom bar can stay parked where the
+   keyboard's top edge was (floating mid-page) until the page is scrolled. Hide the bar while
+   typing, then nudge Safari to re-place it once the keyboard is gone. */
+(function(){
+  const typing=el=>el && (el.tagName==='TEXTAREA' || el.tagName==='SELECT' || (el.tagName==='INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type||'')));
+  const fix=()=>{
+    document.body.classList.remove('kb-open');
+    const r=document.getElementById('appRail'); if(!r) return;
+    r.style.display='none'; void r.offsetHeight; r.style.display='';
+    const y=window.scrollY; window.scrollTo(window.scrollX, y+1); window.scrollTo(window.scrollX, y);
+  };
+  let t=null;
+  document.addEventListener('focusin',e=>{ if(typing(e.target) && isPhoneWidth()){ clearTimeout(t); document.body.classList.add('kb-open'); } });
+  document.addEventListener('focusout',e=>{ if(typing(e.target)){ clearTimeout(t); t=setTimeout(()=>{ if(!typing(document.activeElement)) fix(); }, 250); } });
+  // Also re-place it when coming back to the page, in case it got stuck while away.
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && !typing(document.activeElement)) fix(); });
+  window.addEventListener('pageshow',()=>{ if(!typing(document.activeElement)) fix(); });
+  if(window.visualViewport){
+    let lastH=window.visualViewport.height;
+    window.visualViewport.addEventListener('resize',()=>{
+      const h=window.visualViewport.height;
+      if(h>lastH+80 && !typing(document.activeElement)) fix(); // keyboard went away
+      lastH=h;
+    });
+  }
+})();
 function isPhoneWidth(){ try{ return window.matchMedia('(max-width:640px)').matches; }catch(_){ return false; } }
 function fmtShort(d){ return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
 /* "Today" / "Tomorrow" for exactly those two cases, the actual day name otherwise —
