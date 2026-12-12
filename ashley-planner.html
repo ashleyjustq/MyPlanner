@@ -3890,8 +3890,18 @@ async function mergeBoardShopping(key, rec){
   const remote = await sget(key);
   if(!remote || !Array.isArray(remote.shopping)) return 0;
   if(!Array.isArray(rec.shopping)) rec.shopping = [];
-  const local = new Set(rec.shopping.map(shopTextOf));
+  // Items removed on the board: drop this page's copy (only ones it had seen before), then clear the notes.
   let added = 0;
+  const removed = Array.isArray(remote.shopRemoved) ? remote.shopRemoved : [];
+  if(removed.length){
+    const gone = new Set(removed);
+    const before = rec.shopping.length;
+    rec.shopping = rec.shopping.filter(it=>{ const t=shopTextOf(it); return !(gone.has(t) && seen.has(t)); });
+    added += before - rec.shopping.length;
+    removed.forEach(t=>seen.delete(t));
+  }
+  rec.shopRemoved = [];
+  const local = new Set(rec.shopping.map(shopTextOf));
   remote.shopping.forEach(it=>{
     const t = shopTextOf(it);
     if(!t || seen.has(t) || local.has(t)) return;
@@ -7186,7 +7196,7 @@ function drawFaith(){
     row.innerHTML='<div class="faith-body"><div class="faith-text"></div><div class="faith-meta"></div></div>';
     row.querySelector('.faith-text').textContent=p.text;
     if(p.answered){ const t=document.createElement('span'); t.className='faith-tag'; t.textContent='ANSWERED'; row.querySelector('.faith-text').appendChild(t); }
-    row.querySelector('.faith-meta').textContent=faithWhen(p);
+    row.querySelector('.faith-meta').textContent=faithWhen(p)+(Number(p.prayed)?' · 🙏 prayed '+p.prayed+(p.prayed==1?' time':' times'):'');
     const ans=document.createElement('button'); ans.type='button'; ans.className='faith-act'; ans.textContent=p.answered?'Undo answered':'Answered';
     ans.onclick=()=>faithDo({ action:'prayerAnswered', id:p.id, answered:!p.answered });
     const del=document.createElement('button'); del.type='button'; del.className='faith-del'; del.title='Remove'; del.setAttribute('aria-label','Remove'); del.textContent='×';
