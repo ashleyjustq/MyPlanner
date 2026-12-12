@@ -228,6 +228,14 @@
   @keyframes sp{to{transform:rotate(360deg)}}
   .dim{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s;z-index:40;}
   .dim.on{opacity:.55;}
+  /* Idle: photo loop, then sleep (black). Old WebView: no inset/object-fit tricks. */
+  .rest{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;display:none;z-index:70;}
+  .rest.show{display:block;}
+  .ph{position:absolute;top:0;left:0;right:0;bottom:0;background-position:center;background-repeat:no-repeat;background-size:contain;opacity:0;transition:opacity 1.5s;}
+  .ph.on{opacity:1;}
+  .ph-clock{position:absolute;left:32px;bottom:26px;color:#fff;font-family:'Inter',sans-serif;text-shadow:0 2px 12px rgba(0,0,0,.6);}
+  .ph-clock b{display:block;font-size:56px;font-weight:800;letter-spacing:-.02em;line-height:1;}
+  .ph-clock span{font-size:20px;font-weight:600;opacity:.9;}
 
   @media (orientation:portrait){
     #view-chores,.cal-days{flex-direction:column;overflow-y:auto}
@@ -239,6 +247,8 @@
 <body>
 <div id="adminHotspot" aria-hidden="true"></div>
 <div class="dim" id="dim"></div>
+<div class="rest" id="photoLoop"><div class="ph" id="ph0"></div><div class="ph" id="ph1"></div><div class="ph-clock"><b id="phTime"></b><span id="phDate"></span></div></div>
+<div class="rest" id="sleep"></div>
 
 <div class="board" id="board" style="display:none">
   <div class="top">
@@ -309,9 +319,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12e';
-// Countdowns shown next to the clock. Yearly dates as MM-DD; the next upcoming one shows.
-var COUNTDOWNS = [ { label:'Christmas', date:'12-25', emoji:'🎄', today:'Merry Christmas!' } ]; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-12g'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -321,6 +329,9 @@ var CHORE_REFRESH_MS = 60 * 1000;
 var CAL_REFRESH_MS = 10 * 60 * 1000;
 var IDLE_RESET_MS = 3 * 60 * 1000;
 var NIGHT_START = 21, NIGHT_END = 6; // dim the screen 9pm–6am
+var IDLE_PHOTOS_MS = 5 * 60 * 1000;   // no touches for 5 min → photo loop
+var PHOTO_LOOP_MS = 30 * 60 * 1000;   // loop for 30 min → sleep (tap anywhere to wake)
+var PHOTO_EVERY_MS = 12 * 1000;
 
 var REC_PAGE = 24;
 var state = { recLimit:REC_PAGE, key:null, chores:null, cal:null, recipes:null, view:'chores', pending:{}, lastOk:0 };
@@ -390,6 +401,7 @@ function tickClock(){
   $('dateDay').textContent = p.weekday;
   $('dateSub').textContent = p.month + ' ' + p.day + ', ' + p.year;
   renderCountdown();
+  $('phTime').textContent = p.hour + ':' + p.minute; $('phDate').textContent = p.weekday + ', ' + p.month + ' ' + p.day;
   var h = centralHour();
   $('dim').classList.toggle('on', h >= NIGHT_START || h < NIGHT_END);
 }
@@ -494,23 +506,52 @@ function weatherHtml(w){
 /* ---------- Countdown ---------- */
 function centralTodayIso(){ return new Intl.DateTimeFormat('en-CA', { timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date()); }
 function daysBetween(a, b){ return Math.round((isoToLocalDate(b) - isoToLocalDate(a)) / 86400000); }
-function renderCountdown(){
-  var today = centralTodayIso(), year = Number(today.slice(0, 4)), best = null;
-  COUNTDOWNS.forEach(function(c){
-    var target = year + '-' + c.date; if(target < today) target = (year + 1) + '-' + c.date;
-    var n = daysBetween(today, target);
-    if(!best || n < best.n) best = { c:c, n:n };
+// Holidays mirror the planner's Upcoming list (computed); birthdays come from the
+// planner's "Birthdays & dates" list (returned with the calendar). The next 3 rotate.
+function cdIso(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function cdNth(y, m, dow, n){ var d = new Date(y, m, 1); var off = (dow - d.getDay() + 7) % 7; return new Date(y, m, 1 + off + 7 * (n - 1)); }
+function cdLast(y, m, dow){ var d = new Date(y, m + 1, 0); var off = (d.getDay() - dow + 7) % 7; return new Date(y, m, d.getDate() - off); }
+function cdEaster(y){ var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(y, mo - 1, da); }
+function cdAdd(d, n){ var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function cdHolidays(y){
+  var E = cdEaster(y);
+  return [
+    ['New Year\'s Day', new Date(y,0,1), '🎉', 'Happy New Year!'], ['MLK Day', cdNth(y,0,1,3), '✊'], ['Valentine\'s Day', new Date(y,1,14), '💝', 'Happy Valentine\'s Day!'],
+    ['Presidents\' Day', cdNth(y,1,1,3), '🇺🇸'], ['Ash Wednesday', cdAdd(E,-46), '✝️'], ['Palm Sunday', cdAdd(E,-7), '🌿'], ['Good Friday', cdAdd(E,-2), '✝️'],
+    ['Easter', E, '🐣', 'He is risen! Happy Easter!'], ['Mother\'s Day', cdNth(y,4,0,2), '💐', 'Happy Mother\'s Day!'], ['Memorial Day', cdLast(y,4,1), '🇺🇸'], ['Pentecost', cdAdd(E,49), '🔥'],
+    ['Father\'s Day', cdNth(y,5,0,3), '👔', 'Happy Father\'s Day!'], ['Juneteenth', new Date(y,5,19), '⭐'], ['the 4th of July', new Date(y,6,4), '🎆', 'Happy 4th of July!'],
+    ['Labor Day', cdNth(y,8,1,1), '🛠️'], ['Halloween', new Date(y,9,31), '🎃', 'Happy Halloween!'], ['Veterans Day', new Date(y,10,11), '🎖️'],
+    ['Thanksgiving', cdNth(y,10,4,4), '🦃', 'Happy Thanksgiving!'], ['Christmas Eve', new Date(y,11,24), '🕯️'], ['Christmas', new Date(y,11,25), '🎄', 'Merry Christmas!'],
+    ['New Year\'s Eve', new Date(y,11,31), '🥳']
+  ].map(function(h){ return { label:h[0], date:cdIso(h[1]), emoji:h[2], today:h[3] || ('Happy ' + h[0] + '!'), kind:'holiday' }; });
+}
+function countdownItems(today){
+  var year = Number(today.slice(0, 4)), items = [];
+  [year, year + 1].forEach(function(y){
+    items = items.concat(cdHolidays(y));
+    ((state.cal && state.cal.celebrations) || []).forEach(function(c){
+      var m = String(c.date).match(/^(\d{4})-(\d\d)-(\d\d)$/); if(!m) return;
+      var name = String(c.name).replace(/\s*\(.*\)$/, ''), age = y - Number(m[1]);
+      items.push({ label:name + '\u2019s birthday', date:y + '-' + m[2] + '-' + m[3], emoji:'🎂', kind:'bday',
+        today:'Happy birthday, ' + name + '!', sub:(Number(m[1]) > 1900 && age > 0) ? 'Turns ' + age + ' today!' : 'Today!' });
+    });
   });
-  var el = $('countdown'); if(!best){ el.style.display = 'none'; return; }
+  return items.filter(function(i){ return i.date >= today; })
+    .sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.kind === 'bday' ? -1 : 1); });
+}
+function renderCountdown(){
+  var today = centralTodayIso(), list = countdownItems(today).slice(0, 3);
+  var el = $('countdown'); if(!list.length){ el.style.display = 'none'; return; }
+  var c = list[Math.floor(Date.now() / 15000) % list.length], n = daysBetween(today, c.date);
   el.style.display = 'flex';
-  el.innerHTML = best.n === 0
-    ? '<span class="cd-emoji">' + esc(best.c.emoji) + '</span><span class="cd-txt"><b>' + esc(best.c.today || ('Happy ' + best.c.label + '!')) + '</b>Today!</span>'
-    : '<span class="cd-emoji">' + esc(best.c.emoji) + '</span><span class="cd-num">' + best.n + '</span><span class="cd-txt"><b>' + (best.n === 1 ? 'day' : 'days') + '</b>until ' + esc(best.c.label) + '</span>';
+  el.innerHTML = n === 0
+    ? '<span class="cd-emoji">' + esc(c.emoji) + '</span><span class="cd-txt"><b>' + esc(c.today) + '</b>' + esc(c.sub || 'Today!') + '</span>'
+    : '<span class="cd-emoji">' + esc(c.emoji) + '</span><span class="cd-num">' + n + '</span><span class="cd-txt"><b>' + (n === 1 ? 'day' : 'days') + '</b>until ' + esc(c.label) + '</span>';
 }
 
 /* ---------- Calendar ---------- */
 function loadCalendar(){
-  return api({ action:'calendar', days:7 }).then(function(d){ state.cal = d; renderCalendar(); })
+  return api({ action:'calendar', days:7 }).then(function(d){ state.cal = d; renderCalendar(); renderCountdown(); })
     .catch(function(e){ if(e.code === 401) return unpaired(); if(!state.cal) $('view-calendar').innerHTML = errorCard('Couldn\'t load the calendar', e.message); });
 }
 
@@ -632,6 +673,7 @@ function showView(v){
 
 var idleTimer;
 function bumpIdle(){
+  if(rest.mode !== 'awake') return wake();
   $('dim').classList.remove('on');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(function(){
@@ -639,6 +681,77 @@ function bumpIdle(){
     if(state.view !== 'chores') showView('chores');
     tickClock();
   }, IDLE_RESET_MS);
+  clearTimeout(rest.timer);
+  rest.timer = setTimeout(startRest, IDLE_PHOTOS_MS);
+}
+
+/* ---------- Idle: photo loop → sleep → tap to wake ----------
+   Photos come from the Drive folder "Family Board Photos" (via the backend).
+   At night (9pm–6am) the board skips the photos and goes straight to sleep. */
+var rest = { mode:'awake', timer:null, slide:null, photos:[], photosAt:0, order:[], i:0, layer:0, urls:[null, null] };
+function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function loadPhotoList(){
+  if(rest.photosAt && Date.now() - rest.photosAt < 30 * 60 * 1000) return Promise.resolve(rest.photos);
+  return api({ action:'photos' }).then(function(d){ rest.photos = (d && d.photos) || []; rest.photosAt = Date.now(); return rest.photos; })
+    .catch(function(){ return rest.photos; });
+}
+function photoUrl(id){
+  return fetch(FN_URL, { method:'POST', headers:{ 'content-type':'application/json', 'x-board-key': state.key }, body: JSON.stringify({ action:'photo', id:id }) })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+    .then(function(b){ return URL.createObjectURL(b); });
+}
+function startRest(){
+  if(!state.key || $('board').style.display === 'none') return;
+  var h = centralHour();
+  if(h >= NIGHT_START || h < NIGHT_END) return goSleep();
+  loadPhotoList().then(function(list){
+    if(rest.mode !== 'awake') return;
+    rest.mode = 'photos';
+    rest.timer = setTimeout(goSleep, PHOTO_LOOP_MS);
+    if(!list.length) return; // nothing to show: keep the board up, then sleep on schedule
+    rest.order = shuffle(list.map(function(p){ return p.id; })); rest.i = 0;
+    $('photoLoop').classList.add('show');
+    nextPhoto();
+    rest.slide = setInterval(nextPhoto, PHOTO_EVERY_MS);
+  });
+}
+function nextPhoto(){
+  if(rest.mode !== 'photos' || !rest.order.length) return;
+  var id = rest.order[rest.i % rest.order.length]; rest.i++;
+  if(rest.i % rest.order.length === 0) shuffle(rest.order);
+  photoUrl(id).then(function(url){
+    if(rest.mode !== 'photos'){ URL.revokeObjectURL(url); return; }
+    var next = 1 - rest.layer, el = $('ph' + next), old = rest.urls[next];
+    el.style.backgroundImage = 'url("' + url + '")';
+    el.classList.add('on'); $('ph' + rest.layer).classList.remove('on');
+    rest.urls[next] = url; rest.layer = next;
+    if(old) setTimeout(function(){ URL.revokeObjectURL(old); }, 100);
+  }).catch(function(){ /* skip this one; the next tick tries another */ });
+}
+function stopPhotos(){
+  clearInterval(rest.slide); rest.slide = null;
+  $('photoLoop').classList.remove('show');
+  ['ph0','ph1'].forEach(function(id){ $(id).classList.remove('on'); $(id).style.backgroundImage = ''; });
+  rest.urls.forEach(function(u){ if(u) URL.revokeObjectURL(u); }); rest.urls = [null, null];
+}
+function goSleep(){
+  clearTimeout(rest.timer); stopPhotos();
+  rest.mode = 'sleep';
+  $('sleep').classList.add('show');
+  if(Native && Native.setBrightness) try{ Native.setBrightness(0); }catch(e){}
+}
+function wake(){
+  clearTimeout(rest.timer);
+  var wasSleeping = rest.mode === 'sleep';
+  rest.wokeAt = Date.now();
+  stopPhotos(); $('sleep').classList.remove('show');
+  rest.mode = 'awake';
+  if(Native && Native.setBrightness) try{ Native.setBrightness(-1); }catch(e){}
+  $('recModal').classList.remove('show');
+  if(state.view !== 'chores') showView('chores');
+  if(wasSleeping && state.key) loadChores();
+  tickClock();
+  bumpIdle();
 }
 
 function unpaired(){
@@ -702,6 +815,8 @@ function init(){
   $('rmClose').onclick = function(){ $('recModal').classList.remove('show'); };
   $('rmScale').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; recScale = Number(b.getAttribute('data-x')); markScale(); renderRecipeDetail(); });
   ['touchstart','mousedown','keydown'].forEach(function(ev){ document.addEventListener(ev, bumpIdle, { passive:true }); });
+  // The tap that wakes the screen shouldn't also tick a chore underneath it.
+  document.addEventListener('click', function(e){ if(rest.wokeAt && Date.now() - rest.wokeAt < 800){ e.stopPropagation(); e.preventDefault(); } }, true);
 
   $('pairBtn').onclick = function(){
     var k = $('pairInput').value.trim().replace(/^.*[#&]k=/, '');

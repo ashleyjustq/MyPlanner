@@ -201,7 +201,15 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public void openSettings() { handler.post(new Runnable() { public void run() { openSettingsScreen(); } }); }
         @JavascriptInterface public void exitToLauncher() { handler.post(new Runnable() { public void run() { exitToOtherLauncher(); } }); }
-        @JavascriptInterface public String version() { return "1.0"; }
+        // Sleep mode: 0 = backlight as low as the panel goes, -1 = back to the system setting.
+        @JavascriptInterface public void setBrightness(final float level) {
+            handler.post(new Runnable() { public void run() {
+                android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = level < 0 ? android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0f, Math.min(1f, level));
+                getWindow().setAttributes(lp);
+            } });
+        }
+        @JavascriptInterface public String version() { return "1.1"; }
     }
 
     static void launch(Context c) {
