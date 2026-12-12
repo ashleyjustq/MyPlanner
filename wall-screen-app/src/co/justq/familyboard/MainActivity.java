@@ -48,7 +48,8 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean loadFailed = false;
     private final Runnable retry = new Runnable() {
-        @Override public void run() { if (web != null) { loadFailed = false; web.reload(); } }
+        // Load the real page again (reload() would only reload the offline notice).
+        @Override public void run() { if (web != null) { loadFailed = false; web.loadUrl(freshUrl(savedUrl())); } }
     };
 
     @Override
@@ -107,7 +108,11 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         hideSystemBars();
-        web.loadUrl(resolveUrl(getIntent()));
+        // Cold boot: never trust whatever copy of the page is sitting on the device.
+        // Drop the WebView's disk cache and load the page with a one-time query so
+        // the newest version always comes from the site.
+        web.clearCache(true);
+        web.loadUrl(freshUrl(resolveUrl(getIntent())));
     }
 
     @Override
@@ -115,7 +120,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         Uri data = intent.getData();
-        if (data != null && web != null) web.loadUrl(resolveUrl(intent));
+        if (data != null && web != null) web.loadUrl(freshUrl(resolveUrl(intent)));
     }
 
     /** Uses the intent's URL if it's on the board's site, remembers it, else the saved/default URL. */
@@ -126,10 +131,27 @@ public class MainActivity extends Activity {
             String full = data.toString();
             // Remember the URL without the one-time #k= key; the page keeps the key itself.
             String clean = full.contains("#") ? full.substring(0, full.indexOf('#')) : full;
+            // Drop any ?v= / ?boot= the URL was pushed with: the saved address is always the bare page.
+            if (clean.contains("?")) clean = clean.substring(0, clean.indexOf('?'));
             p.edit().putString("url", clean).apply();
             return full;
         }
-        return p.getString("url", DEFAULT_URL);
+        return savedUrl();
+    }
+
+    private String savedUrl() {
+        String u = getSharedPreferences(PREFS, MODE_PRIVATE).getString("url", DEFAULT_URL);
+        return u.contains("?") ? u.substring(0, u.indexOf('?')) : u;
+    }
+
+    /** Adds ?boot=<time> (before any #fragment) so the WebView can't serve an old copy. */
+    static String freshUrl(String url) {
+        String frag = "";
+        int h = url.indexOf('#');
+        if (h >= 0) { frag = url.substring(h); url = url.substring(0, h); }
+        int q = url.indexOf('?');
+        if (q >= 0) url = url.substring(0, q);
+        return url + "?boot=" + System.currentTimeMillis() + frag;
     }
 
     private String offlineHtml() {
@@ -209,7 +231,7 @@ public class MainActivity extends Activity {
                 getWindow().setAttributes(lp);
             } });
         }
-        @JavascriptInterface public String version() { return "1.1"; }
+        @JavascriptInterface public String version() { return "1.2"; }
     }
 
     static void launch(Context c) {
