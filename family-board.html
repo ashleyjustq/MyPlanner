@@ -33,6 +33,7 @@
     --accent:#2E89C0; --accent-soft:#E3F1FB; --accent-glow:rgba(46,137,192,.22);
     --family:#3DAF8A; --family-soft:#E2F6EE;
     --home:#E8893B; --home-soft:#FDF0E3;
+    --church:#5B4D9A; --church-soft:#EEEBF8;
     --overdue:#D9475B;
     --kid-Anthony:#2E89C0; --kid-Anthony-soft:#E3F1FB;
     --kid-Daniel:#3DAF8A;  --kid-Daniel-soft:#E2F6EE;
@@ -76,8 +77,8 @@
   .tab svg{width:21px;height:21px;}
   .tab.active{background:var(--accent);color:#fff;box-shadow:0 8px 24px var(--accent-glow);}
   .status-dot{width:12px;height:12px;border-radius:50%;background:#B8C3D3;margin-left:6px;flex:none;}
-  .status-dot.ok{background:#3DAF8A;box-shadow:0 0 0 5px rgba(61,175,138,.15);}
-  .status-dot.err{background:var(--overdue);box-shadow:0 0 0 5px rgba(217,71,91,.15);}
+  .status-dot,.status-dot.ok{display:none;} /* only shown when the board can't reach the server */
+  .status-dot.err{display:block;background:var(--overdue);box-shadow:0 0 0 5px rgba(217,71,91,.15);}
 
   .view{flex:1;min-height:0;display:none;}
   .view.active{display:flex;}
@@ -125,7 +126,9 @@
   .all-done .sub{font-size:14px;color:var(--muted);margin-top:4px;font-weight:500;}
 
   /* ---- Calendar ---- */
-  #view-calendar > .day + .day{margin-left:14px;}
+  #view-calendar{flex-direction:column;}
+  .cal-days{flex:1;min-height:0;display:flex;}
+  .cal-days > .day + .day{margin-left:14px;}
   .day{flex:1;min-width:0;background:var(--paper);border-radius:var(--r-md);display:flex;flex-direction:column;overflow:hidden;
     box-shadow:0 10px 30px -14px rgba(30,24,48,.18);border:1px solid rgba(255,255,255,.9);}
   .day.today{flex:1.45;box-shadow:0 18px 50px -16px var(--accent-glow);outline:3px solid var(--accent);}
@@ -137,14 +140,16 @@
   .day-events > * + *{margin-top:10px;}
   .ev{border-radius:var(--r-sm);padding:12px 12px;background:var(--family-soft);border-left:6px solid var(--family);}
   .ev.home{background:var(--home-soft);border-left-color:var(--home);}
+  .ev.church{background:var(--church-soft);border-left-color:var(--church);}
   .ev-time{font-size:12px;font-weight:700;color:var(--muted);}
   .ev-title{font-size:15px;font-weight:600;line-height:1.25;margin-top:2px;word-wrap:break-word;}
   .day.today .ev-title{font-size:17px;}
   .ev.past{opacity:.45;}
   .day-empty{color:#B3B0C2;font-size:16px;padding:8px 6px;font-weight:500;}
-  .legend{position:absolute;bottom:28px;right:34px;display:flex;font-size:15px;font-weight:600;color:var(--muted);}
+  .legend{flex:none;display:flex;justify-content:flex-end;padding:12px 6px 0;font-size:15px;font-weight:600;color:var(--muted);}
   .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;background:var(--family);vertical-align:-1px;}
   .legend span.home::before{background:var(--home);}
+  .legend span.church::before{background:var(--church);}
 
   /* ---- Recipes ---- */
   #view-recipes{flex-direction:column;}
@@ -155,11 +160,13 @@
   .rec-bar input{flex:1;}
   .rec-bar input:focus,.rec-bar select:focus{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-glow);}
   .rec-count{font-size:18px;color:var(--muted);font-weight:600;white-space:nowrap;}
-  .rec-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-gap:20px;align-content:start;padding:4px 4px 20px;}
+  .rec-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 4px 24px;}
+  .rec-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-gap:18px;}
+  .rec-more{display:block;margin:22px auto 0;}
   .rec-card{background:#fff;border-radius:var(--r-md);overflow:hidden;cursor:pointer;border:none;padding:0;text-align:left;
     box-shadow:0 10px 30px -14px rgba(30,24,48,.22);transition:transform .12s;}
   .rec-card:active{transform:scale(.97);}
-  .rec-img{height:0;padding-bottom:72%;background:linear-gradient(135deg,#E3F1FB,#FCE8F2);background-size:cover;background-position:center;}
+  .rec-img{height:150px;background:linear-gradient(135deg,#E3F1FB,#FCE8F2);background-size:cover;background-position:center;}
   .rec-name{font-family:'Inter',sans-serif;font-weight:700;font-size:19px;padding:12px 14px 4px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
   .rec-meta{font-size:14px;color:var(--muted);padding:0 14px 14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .rec-card{display:block;width:100%;}
@@ -210,7 +217,7 @@
   .dim.on{opacity:.55;}
 
   @media (orientation:portrait){
-    #view-chores,#view-calendar{flex-direction:column;overflow-y:auto}
+    #view-chores,.cal-days{flex-direction:column;overflow-y:auto}
     .kid{min-height:420px;flex:none}.day{flex:none;min-height:180px}.day.today{flex:none}
     .top{flex-wrap:wrap}.tabs{margin-left:0}
   }
@@ -240,7 +247,7 @@
       <select id="recCat"><option value="">All categories</option></select>
       <span class="rec-count" id="recCount"></span>
     </div>
-    <div class="rec-grid" id="recGrid"><div class="spin"></div></div>
+    <div class="rec-scroll" id="recScroll"><div class="rec-grid" id="recGrid"><div class="spin"></div></div><div id="recMore"></div></div>
   </div>
 </div>
 
@@ -288,7 +295,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12c'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-12d'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -299,7 +306,8 @@ var CAL_REFRESH_MS = 10 * 60 * 1000;
 var IDLE_RESET_MS = 3 * 60 * 1000;
 var NIGHT_START = 21, NIGHT_END = 6; // dim the screen 9pm–6am
 
-var state = { key:null, chores:null, cal:null, recipes:null, view:'chores', pending:{}, lastOk:0 };
+var REC_PAGE = 24;
+var state = { recLimit:REC_PAGE, key:null, chores:null, cal:null, recipes:null, view:'chores', pending:{}, lastOk:0 };
 var $ = function(id){ return document.getElementById(id); };
 var Native = window.BoardApp || null; // injected by the Android launcher app
 
@@ -473,7 +481,7 @@ function renderCalendar(){
         return '<div class="ev ' + esc(e.category) + (past ? ' past' : '') + '"><div class="ev-time">' + (e.allDay ? 'All day' : esc(fmtTime(e.start) + ' – ' + fmtTime(e.end))) + '</div><div class="ev-title">' + esc(e.title) + '</div></div>';
       }).join('') : '<div class="day-empty">Nothing planned</div>') + '</div></div>');
   }
-  $('view-calendar').innerHTML = cols.join('') + '<div class="legend"><span>Family</span><span class="home">Home</span></div>';
+  $('view-calendar').innerHTML = '<div class="cal-days">' + cols.join('') + '</div><div class="legend"><span>Family</span><span class="home">Home</span><span class="church">Church</span></div>';
 }
 
 /* ---------- Recipes ---------- */
@@ -495,7 +503,9 @@ function renderRecipes(){
   });
   list.sort(function(a, b){ return (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || a.name.localeCompare(b.name); });
   $('recCount').textContent = list.length + ' of ' + state.recipes.length;
-  $('recGrid').innerHTML = list.length ? list.map(function(r){
+  var shown = list.slice(0, state.recLimit);
+  $('recMore').innerHTML = list.length > shown.length ? '<button class="btn ghost rec-more" id="recMoreBtn">Load more (' + (list.length - shown.length) + ' more)</button>' : '';
+  $('recGrid').innerHTML = shown.length ? shown.map(function(r){
     var meta = [(r.categories || [])[0], r.total_time, r.servings].filter(Boolean).join(' · ');
     return '<div role="button" class="rec-card" data-id="' + esc(r.id) + '"><div class="rec-img"' + (r.thumb ? ' style="background-image:' + esc(bgUrl(r.thumb)) + '"' : '') + '></div>' +
       '<div class="rec-name">' + (r.favorite ? '♥ ' : '') + esc(r.name) + '</div><div class="rec-meta">' + esc(meta || ' ') + '</div></div>';
@@ -634,9 +644,13 @@ function init(){
   $('view-chores').addEventListener('click', function(e){
     var b = e.target.closest('.chore'); if(b && !b.classList.contains('pending')) toggleChore(b);
   });
-  $('recGrid').addEventListener('click', function(e){ var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id')); });
-  $('recSearch').addEventListener('input', renderRecipes);
-  $('recCat').addEventListener('change', renderRecipes);
+  $('recScroll').addEventListener('click', function(e){
+    if(e.target.closest('#recMoreBtn')){ state.recLimit += REC_PAGE; renderRecipes(); return; }
+    var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id'));
+  });
+  var resetRecipes = function(){ state.recLimit = REC_PAGE; $('recScroll').scrollTop = 0; renderRecipes(); };
+  $('recSearch').addEventListener('input', resetRecipes);
+  $('recCat').addEventListener('change', resetRecipes);
   $('rmClose').onclick = function(){ $('recModal').classList.remove('show'); };
   $('rmScale').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; recScale = Number(b.getAttribute('data-x')); markScale(); renderRecipeDetail(); });
   ['touchstart','mousedown','keydown'].forEach(function(ev){ document.addEventListener(ev, bumpIdle, { passive:true }); });

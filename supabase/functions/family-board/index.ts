@@ -12,8 +12,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
      "Name:" title prefix as a fallback) and David's own tasks (no Kid)
    - mark one of David's tasks done / not done
    - read Ashley's recipes (read-only)
-   - read the next 7 days of Family (Sage/Basil) and Home (Tangerine) colored
-     events from Ashley's primary Google Calendar, never private ones */
+   - read the next 7 days of Family (Sage/Basil), Home (Tangerine) and Church
+     (Lavender/Grape) colored events from Ashley's primary Google Calendar, never private ones */
 
 // Deployed copy has the real values inline (same as hubspot-tasks); kept out of this public repo.
 const HUBSPOT_TOKEN = "__HUBSPOT_TOKEN__";
@@ -24,7 +24,9 @@ const GOOGLE_CLIENT_SECRET = "__GOOGLE_CLIENT_SECRET__";
 const KIDS = ["Anthony", "Daniel", "Arabelle"];
 const PEOPLE = [...KIDS, "David"];
 const TZ = "America/Chicago";
-const CAL_COLORS: Record<string, string> = { "2": "family", "10": "family", "6": "home" };
+// Same color scheme as the planner: Sage/Basil = family, Tangerine = home, Lavender/Grape = church.
+const CAL_COLORS: Record<string, string> = { "2": "family", "10": "family", "6": "home", "1": "church", "3": "church" };
+const SKIP_EVENT_TYPES = new Set(["focusTime", "outOfOffice", "workingLocation"]);
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -203,6 +205,7 @@ async function getCalendar(days = 7) {
   const events = (d.items || [])
     .filter((e: any) => e.status !== "cancelled" && CAL_COLORS[String(e.colorId || "")])
     .filter((e: any) => e.visibility !== "private" && e.visibility !== "confidential")
+    .filter((e: any) => !SKIP_EVENT_TYPES.has(e.eventType) && !/^focus time\b/i.test(e.summary || ""))
     .map((e: any) => {
       const allDay = !!e.start?.date;
       return {
