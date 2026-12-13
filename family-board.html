@@ -579,7 +579,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-13a'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-13b'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -601,12 +601,20 @@ var Native = window.BoardApp || null; // injected by the Android launcher app
 /* ---------- key handling ---------- */
 function readKey(){
   var m = (location.hash || '').match(/[#&]k=([A-Za-z0-9_\-]+)/);
-  if(m){
-    try{ localStorage.setItem(KEY_STORE, m[1]); }catch(e){}
-    history.replaceState(null, '', location.pathname + location.search);
-    return m[1];
-  }
-  try{ return localStorage.getItem(KEY_STORE); }catch(e){ return null; }
+  var k = null;
+  if(m){ k = m[1]; try{ localStorage.setItem(KEY_STORE, k); }catch(e){} }
+  else { try{ k = localStorage.getItem(KEY_STORE); }catch(e){} }
+  keepKeyInUrl(k);
+  return k;
+}
+// The wall screen's app strips the key from the address. On a phone it stays in the address
+// (#k=...), because iPhone "Add to Home Screen" saves the address as it is and a home-screen
+// app doesn't share Safari's storage -- without the key in the address it opens unpaired.
+function keepKeyInUrl(k){
+  try{
+    var url = location.pathname + location.search;
+    history.replaceState(null, '', (k && !Native) ? url + '#k=' + k : url);
+  }catch(e){}
 }
 
 function api(body){
@@ -1250,7 +1258,7 @@ function bindAdmin(){
   $('admHome').onclick = function(){ if(Native && Native.exitToLauncher) Native.exitToLauncher(); else toast('Only works inside the wall-screen app.'); };
   $('admUnpair').onclick = function(){
     try{ localStorage.removeItem(KEY_STORE); }catch(e){}
-    state.key = null; $('admin').classList.remove('show'); unpaired();
+    state.key = null; keepKeyInUrl(null); $('admin').classList.remove('show'); unpaired();
   };
 }
 function openAdmin(){
@@ -1262,7 +1270,7 @@ function openAdmin(){
 function checkForUpdate(){
   fetch(location.pathname + '?check=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(html){
     var m = html.match(/var BUILD = '([^']+)'/);
-    if(m && m[1] !== BUILD) location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+    if(m && m[1] !== BUILD) location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.hash);
   }).catch(function(){});
 }
 
@@ -1324,6 +1332,7 @@ function init(){
     state.key = k;
     api({ action:'ping' }).then(function(){
       try{ localStorage.setItem(KEY_STORE, k); }catch(e){}
+      keepKeyInUrl(k);
       startBoard();
     }).catch(function(e){ $('pairErr').textContent = e.code === 401 ? 'That key wasn\'t accepted.' : ('Couldn\'t reach the server: ' + e.message); });
   };
