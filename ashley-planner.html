@@ -3422,10 +3422,32 @@ const PHONE_DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Sat
     const r=document.getElementById('appRail'); if(!r) return;
     r.style.display='none'; void r.offsetHeight; r.style.display='';
     const y=window.scrollY; window.scrollTo(window.scrollX, y+1); window.scrollTo(window.scrollX, y);
+    if(window.__pinRail) window.__pinRail();
   };
   let t=null;
   document.addEventListener('focusin',e=>{ if(typing(e.target) && isPhoneWidth()){ clearTimeout(t); document.body.classList.add('kb-open'); } });
   document.addEventListener('focusout',e=>{ if(typing(e.target)){ clearTimeout(t); t=setTimeout(()=>{ if(!typing(document.activeElement)) fix(); }, 250); } });
+  // Home-screen app on iPhone: after the keyboard has been up, iOS can keep the page's
+  // "viewport" at the shorter keyboard-up height, so anything pinned with bottom:0 sits
+  // mid-screen until the app is restarted. Pin the bar from the top instead, using the real
+  // screen height, which iOS doesn't get wrong.
+  const pin=()=>{
+    const r=document.getElementById('appRail'); if(!r) return;
+    if(!isPhoneWidth() || document.body.classList.contains('kb-open') || !r.offsetHeight){ if(!isPhoneWidth()){ r.style.top=''; r.style.bottom=''; } return; }
+    const standalone = window.navigator.standalone===true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    let H = window.innerHeight;
+    if(standalone && screen && screen.height){
+      const landscape = window.innerWidth > window.innerHeight;
+      const sh = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+      if(sh > H) H = sh;
+    }
+    r.style.top = (H - r.offsetHeight) + 'px'; r.style.bottom = 'auto';
+  };
+  window.__pinRail = pin;
+  let pinQueued=false;
+  const pinSoon=()=>{ if(pinQueued) return; pinQueued=true; requestAnimationFrame(()=>{ pinQueued=false; pin(); }); };
+  ['resize','orientationchange','scroll','load'].forEach(ev=>window.addEventListener(ev, pinSoon, {passive:true}));
+  setInterval(pin, 2000);
   // Also re-place it when coming back to the page, in case it got stuck while away.
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden && !typing(document.activeElement)) fix(); });
   window.addEventListener('pageshow',()=>{ if(!typing(document.activeElement)) fix(); });
@@ -3434,7 +3456,7 @@ const PHONE_DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Sat
     window.visualViewport.addEventListener('resize',()=>{
       const h=window.visualViewport.height;
       if(h>lastH+80 && !typing(document.activeElement)) fix(); // keyboard went away
-      lastH=h;
+      lastH=h; pinSoon();
     });
   }
 })();
