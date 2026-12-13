@@ -91,7 +91,7 @@ function addDays(d: string, n: number) {
 }
 
 /* ---- HubSpot ---- */
-const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points", "hs_task_body"];
+const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points", "hs_task_body", "hs_repeat_status", "hs_task_repeat_interval"];
 async function hsSearch(filters: unknown[], maxPages = 5) {
   const out: any[] = [];
   let after: string | undefined;
@@ -145,11 +145,12 @@ async function getChores() {
       _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0,
     });
   };
-  // Kids' chores are day-only: anything still open from an earlier day is "missed". Mark it
-  // Deferred in HubSpot (kept as a record, out of the overdue list) and leave it off the board.
+  // Repeating kid chores are day-only: one still open from an earlier day is "missed". Mark it
+  // Deferred in HubSpot (kept as a record) and leave it off the board. One-off kid chores
+  // (e.g. "find your library book") stay open and show as past due until they're done.
   const missed = open.filter((t) => {
     const due = centralDate(t.properties?.hs_timestamp);
-    return kidOf(t.properties) && !!due && due < today;
+    return kidOf(t.properties) && isRepeating(t.properties) && !!due && due < today;
   });
   if (missed.length) await markMissed(missed.map((t) => t.id)).catch((e) => console.error("markMissed", e));
   const missedIds = new Set(missed.map((t) => t.id));
@@ -187,10 +188,14 @@ async function markMissed(ids: string[]) {
     if (!r.ok) throw new Error(`HubSpot ${r.status}: ${(await r.text()).slice(0, 200)}`);
   }
 }
-// A kid task can only be checked off on the day it's due.
+// A repeating HubSpot task (repeat set, even if later stopped) -- vs a one-off.
+function isRepeating(props: any) {
+  return props?.hs_repeat_status === "REPEATING" || !!props?.hs_task_repeat_interval;
+}
+// A repeating kid chore can only be checked off on the day it's due; one-offs any time.
 function dueBeforeToday(props: any) {
   const due = centralDate(props?.hs_timestamp);
-  return !!kidOf(props) && !!due && due < centralToday();
+  return !!kidOf(props) && isRepeating(props) && !!due && due < centralToday();
 }
 
 /* ---- Points: "Kid - Points" (kid__points) on completed kid tasks. A bonus is a completed
@@ -217,9 +222,10 @@ async function getPoints() {
     const pts = pointsOf(t.properties);
     if (!k || pts === null || pts === 0) continue;
     const dateIso = centralDate(t.properties?.hs_task_completion_date) || centralDate(t.properties?.hs_timestamp) || today;
-    // Earned chore points only count when finished on the day it was due (negatives always count).
+    // Repeating chores only earn points when finished on the day they were due; one-offs earn
+    // them whenever they're done (negatives always count).
     const dueIso = centralDate(t.properties?.hs_timestamp);
-    if (pts > 0 && dueIso && dateIso > dueIso) continue;
+    if (pts > 0 && dueIso && dateIso > dueIso && isRepeating(t.properties)) continue;
     kids[k.kid].total += pts;
     if (dateIso >= weekStart && pts > 0) kids[k.kid].week += pts;
     history.push({ title: k.title, kid: k.kid, points: pts, dateIso, _ts: new Date(t.properties?.hs_task_completion_date || t.properties?.hs_timestamp || 0).getTime() || 0 });
@@ -453,7 +459,7 @@ async function listKidTasks(fromIso: string, toIso: string) {
     const st = t.properties?.hs_task_status || "";
     return { id: t.id, kid: k?.kid || null, subject: k?.title || t.properties?.hs_task_subject || "Untitled task",
       done: st === "COMPLETED", status: STATUS_LABELS[st] || st, statusRaw: st, dueIso: centralDate(t.properties?.hs_timestamp),
-      points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body) };
+      points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body), repeating: isRepeating(t.properties) };
   }).filter((t: any) => t.kid);
 }
 async function createKidTask(body: any) {

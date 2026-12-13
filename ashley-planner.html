@@ -7816,7 +7816,8 @@ function hsKidCard(name, todayIso){
   const card=document.createElement('div'); card.className='kid-card';
   const mine=(kidHs||[]).filter(t=>t.kid===name);
   const wk=kidsWeekStart();
-  const open=mine.filter(t=>!t.done && t.statusRaw!=='DEFERRED' && (t.dueIso||'')>=todayIso).sort((a,b)=>(a.dueIso||'').localeCompare(b.dueIso||''));
+  // One-off chores stay listed (past due) until done; missed repeating ones drop off.
+  const open=mine.filter(t=>!t.done && t.statusRaw!=='DEFERRED' && ((t.dueIso||'')>=todayIso || !t.repeating)).sort((a,b)=>(a.dueIso||'').localeCompare(b.dueIso||''));
   const doneWk=mine.filter(t=>t.done && (t.dueIso||'')>=wk).length;
   const missedWk=mine.filter(t=>t.statusRaw==='DEFERRED' && (t.dueIso||'')>=wk).length;
   const head=document.createElement('div'); head.className='kid-head';
@@ -7829,7 +7830,7 @@ function hsKidCard(name, todayIso){
   else{
     const LIMIT=6, shown=kidHsShowAll[name]?open:open.slice(0,LIMIT);
     shown.forEach(t=>list.appendChild(hsKidRow(t, todayIso)));
-    if(!open.length){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent='Nothing assigned from today on.'; list.appendChild(e); }
+    if(!open.length){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent='Nothing open right now.'; list.appendChild(e); }
     if(open.length>LIMIT){ const b=document.createElement('button'); b.type='button'; b.className='add-btn'; b.textContent=kidHsShowAll[name]?'Show fewer':'Show all '+open.length; b.onclick=()=>{ kidHsShowAll[name]=!kidHsShowAll[name]; renderKids(); }; list.appendChild(b); }
   }
   card.appendChild(list);
@@ -7874,7 +7875,7 @@ function hsKidRow(t, todayIso){
   row.append(chk,txt);
   if(t.routine){ const r=document.createElement('span'); r.className='kid-routine'; r.textContent='routine'; row.appendChild(r); }
   if(t.points){ const p=document.createElement('span'); p.className='kid-pts'; p.textContent=(t.points>0?'+':'')+t.points+' pts'; row.appendChild(p); }
-  if(t.dueIso){ const d=document.createElement('span'); d.className='kid-due'; d.textContent = t.dueIso===todayIso ? 'Today' : new Date(t.dueIso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); row.appendChild(d); }
+  if(t.dueIso){ const d=document.createElement('span'); d.className='kid-due'; d.textContent = t.dueIso===todayIso ? 'Today' : new Date(t.dueIso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); if(!t.done && t.dueIso<todayIso){ d.classList.add('late'); d.textContent='Past due · '+d.textContent; } row.appendChild(d); }
   return row;
 }
 

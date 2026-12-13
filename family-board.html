@@ -377,6 +377,105 @@
     .kid{min-height:420px;flex:none}.day{flex:none;min-height:180px}.day.today{flex:none}
     .top{flex-wrap:wrap}.tabs{margin-left:0}
   }
+
+  /* ---- Phone (Ashley's iPhone etc.): one scrolling column, tab bar at the bottom.
+     The wall screen (1280 wide) never matches this, so its layout is unchanged. ---- */
+  @media (max-width:760px){
+    html,body{height:auto;overflow:visible;}
+    body{user-select:auto;-webkit-user-select:auto;}
+    .board{height:auto;min-height:100vh;padding:calc(10px + env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom));--col-gap:12px;}
+    .board > .top{margin-bottom:12px;flex-wrap:wrap;}
+    .top > * + *{margin-left:12px;}
+    .clock{font-size:34px;}
+    .clock small{font-size:14px;}
+    .date-day{font-size:16px;}
+    .date-sub{font-size:13px;}
+    .countdown{width:100%;margin:10px 0 0 !important;padding:6px 12px 6px 8px;}
+    .countdown .cd-emoji{font-size:24px;}
+    .countdown .cd-num{font-size:24px;}
+    .countdown .cd-txt{white-space:normal;}
+    .tabs{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:30;margin:0 !important;padding:6px;
+      justify-content:space-between;background:rgba(255,255,255,.94);}
+    .tab{flex:1;flex-direction:column;font-size:10.5px;padding:7px 2px;margin-right:0;min-width:0;}
+    .tab svg{margin:0 0 3px;width:21px;height:21px;}
+    .status-dot.err{position:absolute;top:-4px;right:6px;}
+    .view{flex:none;}
+    .view.active{display:block;}
+    #adminHotspot{display:none;}
+
+    /* Chores: kids stacked, each card as tall as its list */
+    #view-chores > .kid + .kid{margin-left:0;margin-top:12px;}
+    .kid{min-height:0;}
+    .chores{overflow:visible;flex:none;}
+    .chore .title{font-size:17px;}
+
+    /* Points */
+    .pt-kids{display:block;}
+    .pt-kids > .pt-kid + .pt-kid{margin-left:0;margin-top:12px;}
+    .pt-total{font-size:38px;}
+    .rw{width:50%;}
+    .hist-date{margin:0 8px;font-size:13px;}
+
+    /* Calendar */
+    .cal-days{display:block;}
+    .cal-days > .day + .day{margin-left:0;margin-top:12px;}
+    .day,.day.today{min-height:0;}
+    .day.today{outline-width:2px;}
+    .day-events{overflow:visible;}
+    .legend{justify-content:flex-start;flex-wrap:wrap;}
+
+    /* Recipes */
+    .rec-bar{flex-wrap:wrap;}
+    .rec-bar > * + *{margin-left:0;}
+    .rec-bar input{width:100%;flex:none;font-size:17px;padding:12px 16px;margin-bottom:8px;}
+    .rec-bar select{font-size:16px;padding:10px 14px;margin-right:10px;max-width:60%;}
+    .rec-count{font-size:14px;}
+    .rec-scroll{overflow:visible;padding:4px 0 12px;}
+    .rec-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:12px;}
+    .rec-img{height:120px;}
+    .rec-name{font-size:16px;}
+    .rec-meta{font-size:12px;}
+    .rec-page.show{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .rec-page .ingredients{overflow:visible;width:auto;max-width:none;padding:20px 18px;border-right:none;border-bottom:1px solid var(--border);}
+    .rec-page .right{padding:20px 18px 40px;overflow:visible;}
+    .rp-head{display:block;margin-bottom:18px;}
+    .rp-photo{width:100%;height:200px;margin:0 0 14px;}
+    .rp-title{font-size:26px;}
+    .rp-cats,.rp-meta span{font-size:15px;}
+    .rp-h{font-size:21px;}
+    .scale button{font-size:17px;padding:8px 18px;}
+    .ing{font-size:17px;padding:6px 0;}
+    .step{font-size:17px;margin-bottom:16px;}
+    .step b{width:34px;height:34px;font-size:16px;margin-right:12px;}
+    .notes{font-size:16px;}
+    .close-x{top:calc(10px + env(safe-area-inset-top));right:12px;width:48px;height:48px;font-size:28px;}
+
+    /* Shopping */
+    .sh-left{width:auto;margin:0 0 12px;overflow:visible;}
+    .sh-right{overflow:visible;}
+    .sh-add input{font-size:17px;padding:12px 16px;}
+    .sh-q{font-size:15px;padding:8px 12px;}
+    .sh-item{font-size:18px;padding:12px 10px;}
+
+    /* Faith */
+    .vs-card{padding:20px 18px;}
+    .vs-text,.vs-text.long{font-size:22px;}
+    .vs-ref{font-size:16px;}
+    .fa-cols{display:block;}
+    .fa-cols > .pt-card + .pt-card{margin-left:0;margin-top:12px;}
+    .fa-text{font-size:17px;}
+    .heart{font-size:17px;padding:8px 12px;min-width:64px;}
+    .fa-modal .center-card{margin:calc(12px + env(safe-area-inset-top)) 10px 0;padding:20px 18px;}
+    .fa-who button{font-size:16px;padding:9px 14px;margin:0 6px 8px 0;}
+    #faText{font-size:17px;}
+    .btn{font-size:18px;padding:12px 22px;}
+    .center-card{padding:26px 20px;margin:20px auto;}
+    .center-card h2{font-size:26px;}
+    .center-card p{font-size:16px;}
+    .pt-card{padding:14px 14px;}
+    .pt-card h3{font-size:18px;}
+    .banner{font-size:15px;bottom:calc(90px + env(safe-area-inset-bottom));}
+  }
 </style>
 </head>
 <body>
@@ -480,7 +579,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-12n'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-13a'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -610,7 +709,7 @@ function renderChores(){
 
 function choreRow(t, kid, done){
   var meta = '';
-  if(!done && t.overdue) meta = 'From ' + dayName(t.dueIso) + ', ' + shortDate(t.dueIso);
+  if(!done && t.overdue) meta = 'Past due · ' + dayName(t.dueIso) + ', ' + shortDate(t.dueIso);
   var hasPts = kid !== 'David' && t.points;
   var routine = !done && t.steps && t.steps.length;
   if(routine){
@@ -1053,6 +1152,7 @@ function bumpIdle(){
   $('dim').classList.remove('on');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(function(){
+    if(isPhone()) return;
     $('recModal').classList.remove('show');
     if(state.view !== 'chores') showView('chores');
     tickClock();
@@ -1076,8 +1176,10 @@ function photoUrl(id){
     .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
     .then(function(b){ return URL.createObjectURL(b); });
 }
+function isPhone(){ return window.innerWidth <= 760; }
 function startRest(){
   if(!state.key || $('board').style.display === 'none') return;
+  if(isPhone()) return; // phones: no photo loop or sleep
   var h = centralHour();
   if(h >= NIGHT_START || h < NIGHT_END) return goSleep();
   loadPhotoList().then(function(list){
