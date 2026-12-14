@@ -1079,6 +1079,7 @@
   .move-track{height:8px;border-radius:999px;background:var(--border);overflow:hidden;margin:0 4px 4px;}
   .move-fill{height:100%;width:0;background:var(--accent-ink);border-radius:999px;transition:width .3s;}
   .move-fill.done{background:#2E9E5B;}
+  .move-vid{display:block;font-size:12px;font-weight:600;color:var(--accent-ink);text-decoration:none;margin-top:2px;}
   .move-wt{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);flex-shrink:0;}
   .move-wt input{width:58px;border:1.5px solid var(--border);border-radius:8px;padding:5px 6px;font-family:inherit;font-size:14px;text-align:right;}
   /* ---- Meds & Vitals ---- */
@@ -6300,18 +6301,18 @@ const MOVE_STEP_RAMP = [3700, 4700, 5700, 6700, 7500, 8000]; // daily step goal 
 const MOVE_TRAIN_DOW = [1,3,5]; // Mon, Wed, Fri
 const MOVE_WORKOUTS = {
   A: [
-    {id:'gsq',  name:'Goblet squat', alt:'or chair sit-to-stand'},
-    {id:'row',  name:'One-arm dumbbell row', alt:'braced on counter'},
-    {id:'ipu',  name:'Incline push-up', alt:'counter → couch', bw:true},
-    {id:'brg',  name:'Glute bridge', alt:'dumbbell on hips when easy'},
-    {id:'dbug', name:'Dead bug', alt:'core', bw:true}
+    {id:'gsq',  name:'Goblet squat', alt:'or chair sit-to-stand', vid:'4kS4jNxd3bY'},
+    {id:'row',  name:'One-arm dumbbell row', alt:'braced on counter', vid:'0I1_M1ZZRnY'},
+    {id:'ipu',  name:'Incline push-up', alt:'counter → couch', bw:true, vid:'79Yd5AdS0Xw'},
+    {id:'brg',  name:'Glute bridge', alt:'dumbbell on hips when easy', vid:'KI6fjDqGZh4'},
+    {id:'dbug', name:'Dead bug', alt:'core', bw:true, vid:'psOZS-sVDww'}
   ],
   B: [
-    {id:'rdl',  name:'Dumbbell Romanian deadlift', alt:'hinge, flat back'},
-    {id:'rlg',  name:'Reverse lunge', alt:'hold counter for balance'},
-    {id:'ohp',  name:'Seated shoulder press', alt:'dumbbells'},
-    {id:'bpa',  name:'Band pull-apart', alt:'mini band', bw:true},
-    {id:'bdog', name:'Bird dog or side plank', alt:'core', bw:true}
+    {id:'rdl',  name:'Dumbbell Romanian deadlift', alt:'hinge, flat back', vid:'hQgFixeXdZo'},
+    {id:'rlg',  name:'Reverse lunge', alt:'hold counter for balance', vid:'ALl174GTuoY'},
+    {id:'ohp',  name:'Seated shoulder press', alt:'dumbbells', vid:'4ERVblKZzHc'},
+    {id:'bpa',  name:'Band pull-apart', alt:'mini band', bw:true, vid:'smSSXITNpCI'},
+    {id:'bdog', name:'Bird dog or side plank', alt:'core', bw:true, vid:'KA0ekfSePrQ'}
   ]
 };
 function moveWeekIdx(iso){ return Math.floor(medsDayDiff(MOVE_START, iso)/7); }
@@ -6405,6 +6406,7 @@ function drawMoveCard(iso){
       main.innerHTML='<span class="med-name"></span><span class="med-qty"></span>';
       main.querySelector('.med-name').textContent=ex.name;
       main.querySelector('.med-qty').textContent='· '+ex.alt;
+      if(ex.vid){ const a=document.createElement('a'); a.href='https://www.youtube.com/watch?v='+ex.vid; a.target='_blank'; a.rel='noopener'; a.className='move-vid'; a.textContent='▶ How-to video'; a.onclick=e=>e.stopPropagation(); main.appendChild(a); }
       r.append(chk, main);
       if(!ex.bw){
         const wrap=document.createElement('div'); wrap.className='move-wt';
