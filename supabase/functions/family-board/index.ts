@@ -99,11 +99,18 @@ async function hsSearch(filters: unknown[], maxPages = 5) {
   for (let p = 0; p < maxPages; p++) {
     const body: any = { filterGroups: [{ filters }], properties: TASK_PROPS, limit: 100 };
     if (after) body.after = after;
-    const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks/search", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    // HubSpot allows ~5 searches a second per account; wait and retry when we hit it.
+    let r: Response;
+    for (let attempt = 0; ; attempt++) {
+      r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks/search", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (r.status !== 429 || attempt >= 3) break;
+      await r.text().catch(() => "");
+      await new Promise((res) => setTimeout(res, 700 * (attempt + 1) + Math.random() * 400));
+    }
     if (!r.ok) throw new Error(`HubSpot ${r.status}: ${(await r.text()).slice(0, 300)}`);
     const d = await r.json();
     out.push(...(d.results || []));
@@ -137,8 +144,11 @@ async function getChores() {
   // Kids' columns = David-owned tasks with a Kid; David's column = his tasks without one.
   const kids: Record<string, { open: any[]; done: any[] }> = {};
   PEOPLE.forEach((k) => (kids[k] = { open: [], done: [] }));
+  const jobs = await getJobs(today, done);
+  const jobIds = new Set(jobs.map((j: any) => j.id));
   const add = (t: any, isDone: boolean) => {
     if (isPrize(t.properties)) return; // prize requests live on the Points tab, not the chore lists
+    if (jobIds.has(t.id) || isOpenJob(t.properties)) return; // pick-up jobs have their own area
     const k = kidOf(t.properties) || { kid: "David", title: String(t.properties?.hs_task_subject || "Untitled task") };
     const dueIso = centralDate(t.properties?.hs_timestamp);
     kids[k.kid][isDone ? "done" : "open"].push({
@@ -177,7 +187,79 @@ async function getChores() {
       list.forEach((t) => delete t._ts);
     }
   }
-  return { today, kids };
+  return { today, kids, jobs };
+}
+
+/* ---- Pick-up jobs: a David-owned task with Kid - Points but no Kid is a job anyone can take.
+   A kid claims it (Kid is set to them, noted in board_job_claims), then checks it off for the
+   points like any chore (setDone). Before it's done they can give it back (Kid cleared). ---- */
+function isOpenJob(props: any) {
+  const p = pointsOf(props);
+  return !kidOf(props) && p !== null && p > 0;
+}
+async function getJobs(today: string, doneToday: any[]) {
+  const [rows, { data: claims }] = await Promise.all([
+    hsSearch([
+      { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+      { propertyName: "kid__points", operator: "GT", value: "0" },
+      { propertyName: "hs_task_status", operator: "IN", values: ["NOT_STARTED", "IN_PROGRESS", "WAITING"] },
+    ], 2),
+    admin.from("board_job_claims").select("task_id,kid"),
+  ]);
+  const claimed: Record<string, string> = {};
+  (claims || []).forEach((c: any) => (claimed[c.task_id] = c.kid));
+  const out: any[] = [];
+  const row = (t: any, state: string, kid: string | null) => {
+    const k = kidOf(t.properties);
+    const dueIso = centralDate(t.properties?.hs_timestamp);
+    out.push({ id: t.id, title: k ? k.title : String(t.properties?.hs_task_subject || "Job").replace(/^\s*job\s*[:\-–—]\s*/i, ""),
+      points: pointsOf(t.properties), state, kid, dueIso, _ts: new Date(t.properties?.hs_timestamp || 0).getTime() || 0 });
+  };
+  for (const t of rows) {
+    if (isOpenJob(t.properties)) row(t, "open", null);
+    else if (claimed[t.id] && kidOf(t.properties)) row(t, "claimed", kidOf(t.properties)!.kid);
+  }
+  for (const t of doneToday) if (claimed[t.id] && kidOf(t.properties)) row(t, "done", kidOf(t.properties)!.kid);
+  // Jobs posted for a later day stay hidden until that day.
+  const shown = out.filter((j) => j.state !== "open" || !j.dueIso || j.dueIso <= today);
+  shown.sort((a, b) => a._ts - b._ts);
+  shown.forEach((j) => delete j._ts);
+  return shown;
+}
+async function readTask(id: string) {
+  if (!/^\d+$/.test(String(id || ""))) return null;
+  const r = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${id}?properties=${TASK_PROPS.join(",")}`, { headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}` } });
+  return r.ok ? await r.json() : null;
+}
+async function patchTask(id: string, properties: Record<string, string>) {
+  const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${id}`, {
+    method: "PATCH", headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ properties }),
+  });
+  if (!p.ok) throw new Error(`HubSpot ${p.status}: ${(await p.text()).slice(0, 200)}`);
+}
+async function claimJob(id: string, kidIn: string) {
+  const kid = KIDS.find((k) => k.toLowerCase() === String(kidIn || "").toLowerCase());
+  if (!kid) return json({ error: "Pick who is doing it" }, 400);
+  const t = await readTask(id);
+  if (!t || t.properties?.hubspot_owner_id !== DAVID_OWNER_ID) return json({ error: "Job not found" }, 404);
+  if (t.properties?.hs_task_status === "COMPLETED") return json({ error: "That job is already done" }, 409);
+  const cur = kidOf(t.properties);
+  if (cur) return json({ error: cur.kid === kid ? "You already have this job" : `${cur.kid} already picked this one up` }, 409);
+  if (!isOpenJob(t.properties)) return json({ error: "That isn't a pick-up job" }, 403);
+  const { error } = await admin.from("board_job_claims").upsert({ task_id: id, kid, claimed_at: new Date().toISOString() });
+  if (error) throw error;
+  await patchTask(id, { kid });
+  return json(await getChores());
+}
+async function giveBackJob(id: string) {
+  const t = await readTask(id);
+  const { data: c } = await admin.from("board_job_claims").select("kid").eq("task_id", String(id)).maybeSingle();
+  if (!t || !c || t.properties?.hubspot_owner_id !== DAVID_OWNER_ID) return json({ error: "Job not found" }, 404);
+  if (t.properties?.hs_task_status === "COMPLETED") return json({ error: "That job is already done" }, 409);
+  await patchTask(id, { kid: "" });
+  await admin.from("board_job_claims").delete().eq("task_id", String(id));
+  return json(await getChores());
 }
 
 async function markMissed(ids: string[]) {
@@ -547,31 +629,39 @@ const FAITH_ACTIONS = new Set(["kidTasks", "kidCreate", "faith", "verse", "praye
 const KID_TASK_PIPELINE = { hs_pipeline: "3d314325-1b2a-4225-9388-375f49c57ec3", hs_pipeline_stage: "af0e6a5c-2ea3-4c72-b69f-7c6cb3fdb591", hs_task_type: "TODO" };
 const STATUS_LABELS: Record<string, string> = { NOT_STARTED: "Not Started", IN_PROGRESS: "In Progress", COMPLETED: "Completed", WAITING: "Waiting", DEFERRED: "Missed" };
 async function listKidTasks(fromIso: string, toIso: string) {
-  const rows = await hsSearch([
+  const rows = (await hsSearch([
     { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
     { propertyName: "kid", operator: "HAS_PROPERTY" },
     { propertyName: "hs_timestamp", operator: "BETWEEN", value: String(dayStartMs(fromIso)), highValue: String(dayEndMs(toIso)) },
-  ], 10);
+  ], 10)).concat(await hsSearch([
+    { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+    { propertyName: "kid", operator: "NOT_HAS_PROPERTY" },
+    { propertyName: "kid__points", operator: "GT", value: "0" },
+    { propertyName: "hs_timestamp", operator: "BETWEEN", value: String(dayStartMs(fromIso)), highValue: String(dayEndMs(toIso)) },
+  ], 3));
   return rows.map((t: any) => {
     const k = kidOf(t.properties);
     const st = t.properties?.hs_task_status || "";
-    return { id: t.id, kid: k?.kid || null, subject: k?.title || t.properties?.hs_task_subject || "Untitled task",
+    return { id: t.id, kid: k?.kid || (isOpenJob(t.properties) ? "Anyone" : null), job: isOpenJob(t.properties), subject: k?.title || String(t.properties?.hs_task_subject || "").replace(/^\s*job\s*[:\-–—]\s*/i, "") || "Untitled task",
       done: st === "COMPLETED", status: STATUS_LABELS[st] || st, statusRaw: st, dueIso: centralDate(t.properties?.hs_timestamp),
       points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body), repeating: isRepeating(t.properties), prize: isPrize(t.properties) };
   }).filter((t: any) => t.kid);
 }
 async function createKidTask(body: any) {
-  const kid = KIDS.find((k) => k.toLowerCase() === String(body.kid || "").toLowerCase());
+  const anyone = String(body.kid || "").toLowerCase() === "anyone"; // a pick-up job: no Kid until someone claims it
+  const kid = anyone ? "" : KIDS.find((k) => k.toLowerCase() === String(body.kid || "").toLowerCase());
   const subject = cleanText(body.subject, 200);
   const dueIso = /^\d{4}-\d\d-\d\d$/.test(String(body.dueIso || "")) ? String(body.dueIso) : centralToday();
   const pts = body.points === "" || body.points === null || body.points === undefined ? null : Number(body.points);
-  if (!kid || !subject) return json({ error: "Pick a kid and type the task" }, 400);
+  if ((!kid && !anyone) || !subject) return json({ error: "Pick a kid and type the task" }, 400);
   if (pts !== null && !Number.isFinite(pts)) return json({ error: "Points must be a number" }, 400);
+  if (anyone && !(pts !== null && pts > 0)) return json({ error: "A pick-up job needs points" }, 400);
   const properties: Record<string, string> = {
     hs_task_subject: subject, hs_task_status: "NOT_STARTED", hs_task_priority: "MEDIUM",
     hs_timestamp: String(new Date(`${dueIso}T12:00:00${centralOffset(dueIso)}`).getTime()),
-    hubspot_owner_id: DAVID_OWNER_ID, projectclient: "Home", kid, ...KID_TASK_PIPELINE,
+    hubspot_owner_id: DAVID_OWNER_ID, projectclient: "Home", ...KID_TASK_PIPELINE,
   };
+  if (kid) properties.kid = kid;
   if (pts !== null) properties.kid__points = String(Math.round(pts));
   const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks", {
     method: "POST", headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
@@ -579,7 +669,7 @@ async function createKidTask(body: any) {
   });
   if (!r.ok) return json({ error: `HubSpot ${r.status}: ${(await r.text()).slice(0, 300)}` }, 502);
   const d = await r.json();
-  return json({ success: true, task: { id: d.id, kid, subject, done: false, status: "Not Started", statusRaw: "NOT_STARTED", dueIso, points: pts === null ? null : Math.round(pts), routine: false } });
+  return json({ success: true, task: { id: d.id, kid: kid || "Anyone", job: anyone, subject, done: false, status: "Not Started", statusRaw: "NOT_STARTED", dueIso, points: pts === null ? null : Math.round(pts), routine: false } });
 }
 
 /* ---- Routines: checklist steps come from the task's notes, one step per line ---- */
@@ -634,6 +724,7 @@ async function setChoreDone(taskId: string, done: boolean) {
     return json({ error: "Not a family-board task" }, 403);
   }
   if (isPrize(t.properties)) return json({ error: "A parent okays prizes" }, 403);
+  if (done && isOpenJob(t.properties)) return json({ error: "Pick up the job first" }, 409);
   if (dueBeforeToday(t.properties)) return json({ error: "That chore was due on an earlier day" }, 409);
   const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
     method: "PATCH",
@@ -881,6 +972,8 @@ Deno.serve(async (req) => {
     if (action === "chores") return json(await getChores());
     if (action === "setStep") return await setStep(String(body.taskId), Number(body.step), !!body.done);
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
+    if (action === "jobClaim") return await claimJob(String(body.id || ""), String(body.kid || ""));
+    if (action === "jobGiveBack") return await giveBackJob(String(body.id || ""));
     if (action === "recipes") return json(await getRecipes());
     if (action === "dinners") return json(await getDinners(Math.min(14, Math.max(1, Number(body.days) || 7))));
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
