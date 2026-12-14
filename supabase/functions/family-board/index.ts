@@ -574,10 +574,12 @@ async function setChoreDone(taskId: string, done: boolean) {
 }
 
 /* ---- Recipes (read-only) ---- */
-/* ---- Planned dinners: planner_data "meals-<Monday>".plan[day].dinner (the Meal Plan, not the log) ----
-   For each day from today, the dinner text plus any recipes whose name appears in it
-   (the planner's "Add to meal plan" writes the recipe name), so the board can open them. */
+/* ---- Planned meals: planner_data "meals-<Monday>".plan[day] (the Meal Plan, not the log) ----
+   For each day from today, each planned meal's text plus any recipes whose name appears in it
+   (the planner's "Add to meal plan" writes the recipe name), so the board can open them.
+   The board places them at fixed times: breakfast 8 AM, lunch 12 PM, snacks 3 PM, dinner 6 PM. */
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const MEAL_SLOTS = ["breakfast", "lunch", "snacks", "dinner"];
 async function getDinners(days: number) {
   const today = centralToday();
   const isos = Array.from({ length: days }, (_v, i) => addDays(today, i));
@@ -592,12 +594,7 @@ async function getDinners(days: number) {
   (rows || []).forEach((r: any) => { byKey[r.key] = r.value; });
   const recipes = (recs || []).filter((r: any) => r.name && r.name.trim().length >= 3)
     .sort((a: any, b: any) => b.name.length - a.name.length);
-  const out: Record<string, unknown> = {};
-  isos.forEach((iso) => {
-    const rec = byKey["meals-" + mondayOf(iso)];
-    const dow = (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7;
-    const text = String(rec?.plan?.[DAY_KEYS[dow]]?.dinner || "").trim();
-    if (!text) return;
+  const matchRecipes = (text: string) => {
     let rest = text.toLowerCase();
     const found: any[] = [];
     recipes.forEach((r: any) => {
@@ -608,9 +605,21 @@ async function getDinners(days: number) {
       rest = rest.slice(0, at) + " ".repeat(n.length) + rest.slice(at + n.length); // don't match "Rice" inside "Fried Rice"
     });
     found.sort((a, b) => a.at - b.at);
-    out[iso] = { text, recipes: found.map(({ at: _a, ...r }) => r) };
+    return found.map(({ at: _a, ...r }) => r);
+  };
+  const dinners: Record<string, unknown> = {};
+  const meals: Record<string, Record<string, unknown>> = {};
+  isos.forEach((iso) => {
+    const dow = (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const day = byKey["meals-" + mondayOf(iso)]?.plan?.[DAY_KEYS[dow]] || {};
+    MEAL_SLOTS.forEach((slot) => {
+      const text = String(day[slot] || "").trim();
+      if (!text) return;
+      (meals[iso] = meals[iso] || {})[slot] = { text, recipes: matchRecipes(text) };
+    });
+    if (meals[iso]?.dinner) dinners[iso] = meals[iso].dinner;
   });
-  return { today, dinners: out };
+  return { today, dinners, meals };
 }
 async function getRecipes() {
   const { data, error } = await admin.from("recipes")
