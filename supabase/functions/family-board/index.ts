@@ -17,6 +17,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - read kids' point totals/history (Kid - Points on completed tasks) and the reward list,
    - read birthdays from the planner, and images in the Drive folder "Family Board Photos"
    - read this week's planner shopping list, add or remove an item, and tick items off
+     (unchecked items from last week carry into the new week the first time it's read)
    - read YouVersion's verse of the day (NLT), cached once a day in planner_data "board_votd"
    - read the family prayer wall and gratitude list; add a heart to a gratitude entry or a
      prayer to a request (counters only: each tap adds one), and add a new prayer request or
@@ -360,7 +361,34 @@ async function shopWeek() {
   rec.shopping = (Array.isArray(rec.shopping) ? rec.shopping : [])
     .map((it: any) => typeof it === "string" ? { text: it, done: false, cat: "" } : it)
     .filter((it: any) => it && typeof it === "object");
+  if (await carryShopping(key, rec)) await saveShopWeek(key, rec);
   return { key, rec };
+}
+/* Groceries nobody got carry into the new week (same rule as the planner's carryShoppingForward):
+   the first time this week's list is read, unchecked items from the most recent earlier week on
+   record (up to 4 weeks back) are copied in, skipping names already on the list. Checked items stay
+   in the old week; rec.shopCarried marks the week so it happens once. Returns true if rec changed. */
+const SHOP_CARRY_WEEKS = 4;
+async function carryShopping(key: string, rec: any) {
+  if (rec.shopCarried) return false;
+  const mon = key.slice(6), keys: string[] = [];
+  for (let i = 1; i <= SHOP_CARRY_WEEKS; i++) keys.push("meals-" + addDays(mon, -7 * i));
+  const { data, error } = await admin.from("planner_data").select("key,value").eq("user_id", ASHLEY_USER_ID).in("key", keys);
+  if (error) { console.error("shopping carry", error); return false; }
+  const byKey: Record<string, any> = {};
+  (data || []).forEach((r: any) => { if (r?.value) byKey[r.key] = r.value; });
+  const src = keys.find((k) => byKey[k]);
+  rec.shopCarried = src ? src.slice(6) : "none";
+  const have = new Set(rec.shopping.map((it: any) => String(it.text || "").trim().toLowerCase()));
+  for (let it of (src && Array.isArray(byKey[src].shopping) ? byKey[src].shopping : [])) {
+    if (typeof it === "string") it = { text: it, done: false };
+    if (!it || typeof it !== "object" || it.done) continue;
+    const t = String(it.text || "").trim();
+    if (!t || have.has(t.toLowerCase())) continue;
+    rec.shopping.push({ text: t, done: false, cat: it.cat || "", carried: true });
+    have.add(t.toLowerCase());
+  }
+  return true;
 }
 async function saveShopWeek(key: string, rec: unknown) {
   const { error } = await admin.from("planner_data")
@@ -368,7 +396,7 @@ async function saveShopWeek(key: string, rec: unknown) {
   if (error) throw new Error(error.message);
 }
 function shopOut(key: string, rec: any) {
-  return { week: key.slice(6), items: rec.shopping.map((it: any, i: number) => ({ i, text: String(it.text || ""), done: !!it.done, cat: it.cat || "" }))
+  return { week: key.slice(6), items: rec.shopping.map((it: any, i: number) => ({ i, text: String(it.text || ""), done: !!it.done, cat: it.cat || "", carried: !!it.carried }))
     .filter((it: any) => it.text.trim()) };
 }
 async function getShopping() { const { key, rec } = await shopWeek(); return shopOut(key, rec); }
@@ -617,6 +645,53 @@ async function setChoreDone(taskId: string, done: boolean) {
 }
 
 /* ---- Recipes (read-only) ---- */
+/* ---- Planned meals: planner_data "meals-<Monday>".plan[day] (the Meal Plan, not the log) ----
+   For each day from today, each planned meal's text plus any recipes whose name appears in it
+   (the planner's "Add to meal plan" writes the recipe name), so the board can open them.
+   The board places them at fixed times: breakfast 8 AM, lunch 12 PM, snacks 3 PM, dinner 6 PM. */
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const MEAL_SLOTS = ["breakfast", "lunch", "snacks", "dinner"];
+async function getDinners(days: number) {
+  const today = centralToday();
+  const isos = Array.from({ length: days }, (_v, i) => addDays(today, i));
+  const keys = [...new Set(isos.map((d) => "meals-" + mondayOf(d)))];
+  const [{ data: rows, error }, { data: recs, error: rErr }] = await Promise.all([
+    admin.from("planner_data").select("key,value").eq("user_id", ASHLEY_USER_ID).in("key", keys),
+    admin.from("recipes").select("id,name,thumb").eq("user_id", ASHLEY_USER_ID).range(0, 1999),
+  ]);
+  if (error) throw error;
+  if (rErr) throw rErr;
+  const byKey: Record<string, any> = {};
+  (rows || []).forEach((r: any) => { byKey[r.key] = r.value; });
+  const recipes = (recs || []).filter((r: any) => r.name && r.name.trim().length >= 3)
+    .sort((a: any, b: any) => b.name.length - a.name.length);
+  const matchRecipes = (text: string) => {
+    let rest = text.toLowerCase();
+    const found: any[] = [];
+    recipes.forEach((r: any) => {
+      const n = r.name.trim().toLowerCase();
+      const at = rest.indexOf(n);
+      if (at < 0) return;
+      found.push({ id: r.id, name: r.name, thumb: r.thumb || null, at });
+      rest = rest.slice(0, at) + " ".repeat(n.length) + rest.slice(at + n.length); // don't match "Rice" inside "Fried Rice"
+    });
+    found.sort((a, b) => a.at - b.at);
+    return found.map(({ at: _a, ...r }) => r);
+  };
+  const dinners: Record<string, unknown> = {};
+  const meals: Record<string, Record<string, unknown>> = {};
+  isos.forEach((iso) => {
+    const dow = (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const day = byKey["meals-" + mondayOf(iso)]?.plan?.[DAY_KEYS[dow]] || {};
+    MEAL_SLOTS.forEach((slot) => {
+      const text = String(day[slot] || "").trim();
+      if (!text) return;
+      (meals[iso] = meals[iso] || {})[slot] = { text, recipes: matchRecipes(text) };
+    });
+    if (meals[iso]?.dinner) dinners[iso] = meals[iso].dinner;
+  });
+  return { today, dinners, meals };
+}
 async function getRecipes() {
   const { data, error } = await admin.from("recipes")
     .select("id,name,categories,favorite,rating,total_time,servings,thumb")
@@ -807,6 +882,7 @@ Deno.serve(async (req) => {
     if (action === "setStep") return await setStep(String(body.taskId), Number(body.step), !!body.done);
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
     if (action === "recipes") return json(await getRecipes());
+    if (action === "dinners") return json(await getDinners(Math.min(14, Math.max(1, Number(body.days) || 7))));
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
     if (action === "points") return json(await getPoints());
     if (action === "redeem") return await redeemPrize(String(body.kid || ""), String(body.reward || ""));

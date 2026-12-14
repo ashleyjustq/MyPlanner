@@ -235,6 +235,25 @@
   .legend span.home::before{background:var(--home);}
   .legend span.church::before{background:var(--church);}
 
+  /* ---- Planned dinners (calendar days + Recipes strip) ---- */
+  .dn{border-radius:var(--r-sm);padding:10px 12px;background:#FFF6E8;border-left:6px solid #F2A541;}
+  .dn-label{font-size:12px;font-weight:800;color:#B86E00;text-transform:uppercase;letter-spacing:.05em;}
+  .dn-text{font-size:15px;font-weight:600;line-height:1.25;margin-top:2px;word-wrap:break-word;}
+  .dn.big .dn-text{font-size:18px;}
+  .dn-rec{display:flex;align-items:center;margin-top:8px;background:#fff;border-radius:12px;padding:6px 10px 6px 6px;cursor:pointer;font-size:15px;font-weight:700;color:var(--ink);box-shadow:0 4px 12px -6px rgba(30,24,48,.25);}
+  .dn-rec:active{transform:scale(.97);}
+  .dn-rec span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .dn-rec .dn-thumb{flex:none;width:34px;height:34px;border-radius:9px;background-size:cover;background-position:center;margin-right:8px;}
+  .dn-rec b{flex:none;color:#B86E00;font-size:20px;margin-left:6px;}
+  .dinner-strip{margin-bottom:20px;}
+  .ds-title{font-family:'Inter',sans-serif;font-weight:800;font-size:24px;margin:0 0 12px 4px;}
+  .ds-row{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;}
+  .ds-day{flex:none;width:250px;background:#fff;border-radius:var(--r-md);padding:12px;box-shadow:0 10px 30px -14px rgba(30,24,48,.22);}
+  .ds-day + .ds-day{margin-left:14px;}
+  .ds-day.today{outline:3px solid var(--accent);}
+  .ds-name{font-family:'Inter',sans-serif;font-weight:800;font-size:18px;margin-bottom:8px;}
+  .ds-day.today .ds-name{color:var(--accent);}
+
   /* ---- Recipes ---- */
   #view-recipes{flex-direction:column;}
   .rec-bar{margin-bottom:16px;}
@@ -355,6 +374,7 @@
   .sh-item .box svg{width:22px;height:22px;}
   .sh-item.done{color:#A9A6B8;background:#FBFCFE;}
   .sh-item.done .sh-name{text-decoration:line-through;}
+  .sh-carried{font-size:14px;font-weight:600;color:#8A93A6;background:#EEF1F6;border-radius:999px;padding:3px 10px;margin-left:10px;white-space:nowrap;}
   .sh-item.done .box{background:var(--family);border-color:var(--family);}
   .sh-item.pending{opacity:.55;}
   .sh-item .sh-name{flex:1;}
@@ -530,7 +550,7 @@
       <select id="recCat"><option value="">All categories</option></select>
       <span class="rec-count" id="recCount"></span>
     </div>
-    <div class="rec-scroll" id="recScroll"><div class="rec-grid" id="recGrid"><div class="spin"></div></div><div id="recMore"></div></div>
+    <div class="rec-scroll" id="recScroll"><div class="dinner-strip" id="dinnerStrip" style="display:none"></div><div class="rec-grid" id="recGrid"><div class="spin"></div></div><div id="recMore"></div></div>
   </div>
 </div>
 
@@ -600,7 +620,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-14a'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-14d'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -678,6 +698,14 @@ function centralParts(d){
   return o;
 }
 function centralHour(){ var h = Number(new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'2-digit', hour12:false }).format(new Date()).replace(/\D/g, '')); return h === 24 ? 0 : h; }
+function centralMinutes(e){
+  if(e.meal) return e.hour * 60;
+  if(!e.start) return 0;
+  // Google sends start times in Central wall-clock time (the function asks with timeZone=TZ), e.g. 2026-12-13T17:00:00-06:00.
+  var m = /T(\d\d):(\d\d)/.exec(String(e.start)); if(!m) return 0;
+  var h = Number(m[1]); m = Number(m[2]);
+  return h * 60 + m;
+}
 function fmtTime(iso){ return new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', minute:'2-digit' }).format(new Date(iso)).replace(':00','').replace(' ',''); }
 function isoToLocalDate(iso){ var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
 function shortDate(iso){ return isoToLocalDate(iso).toLocaleDateString('en-US', { month:'short', day:'numeric' }); }
@@ -926,8 +954,50 @@ function renderCountdown(){
 
 /* ---------- Calendar ---------- */
 function loadCalendar(){
+  loadDinners();
   return api({ action:'calendar', days:7 }).then(function(d){ state.cal = d; renderCalendar(); renderCountdown(); })
     .catch(function(e){ if(e.code === 401) return unpaired(); if(!state.cal) $('view-calendar').innerHTML = errorCard('Couldn\'t load the calendar', e.message); });
+}
+/* Planned dinners from Mom's Meal Plan (next 7 days), each linked to its recipe when one matches. */
+function loadDinners(){
+  return api({ action:'dinners', days:7 }).then(function(d){
+    state.dinners = (d && d.dinners) || {};
+    state.meals = (d && d.meals) || {};
+    if(state.cal) renderCalendar();
+    renderDinnerStrip();
+  }).catch(function(){ /* older function or offline: just leave dinners off */ });
+}
+/* Planned meals sit at fixed times among the day's events. */
+var MEAL_TIMES = [['breakfast', 'Breakfast', 8], ['lunch', 'Lunch', 12], ['snacks', 'Snacks', 15], ['dinner', 'Dinner', 18]];
+function mealEvents(iso){
+  var m = (state.meals || {})[iso] || {}, out = [];
+  MEAL_TIMES.forEach(function(t){
+    if(m[t[0]]) out.push({ meal:t[0], label:t[1], hour:t[2], dn:m[t[0]], start: iso + 'T' + String(t[2]).padStart(2,'0') + ':00' });
+  });
+  return out;
+}
+function mealCardHtml(me, big){
+  var h = me.hour % 12 || 12, ap = me.hour < 12 ? 'AM' : 'PM';
+  var icon = { breakfast:'🥞', lunch:'🥪', snacks:'🍎', dinner:'🍽' }[me.meal];
+  return dinnerHtml(null, big, me.dn, icon + ' ' + h + ap + ' · ' + me.label, me.meal);
+}
+function dinnerHtml(iso, big, dnIn, labelIn, meal){
+  var dn = dnIn || (state.dinners || {})[iso]; if(!dn) return '';
+  var chips = (dn.recipes || []).map(function(r){
+    return '<div role="button" class="dn-rec" data-rec="' + esc(r.id) + '">' + (r.thumb ? '<span class="dn-thumb" style="background-image:' + esc(bgUrl(r.thumb)) + '"></span>' : '') + '<span>' + esc(r.name) + '</span><b>›</b></div>';
+  }).join('');
+  return '<div class="dn' + (big ? ' big' : '') + (meal ? ' ' + meal : '') + '"><div class="dn-label">' + esc(labelIn || '🍽 Dinner') + '</div><div class="dn-text">' + esc(dn.text) + '</div>' + chips + '</div>';
+}
+function renderDinnerStrip(){
+  var el = $('dinnerStrip'); if(!el) return;
+  var d = state.dinners || {}, isos = Object.keys(d).sort();
+  if(!isos.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+  var today = state.cal ? state.cal.today : isos[0];
+  el.style.display = '';
+  el.innerHTML = '<div class="ds-title">Dinners this week</div><div class="ds-row">' + isos.map(function(iso){
+    var label = iso === today ? 'Tonight' : dayName(iso);
+    return '<div class="ds-day' + (iso === today ? ' today' : '') + '"><div class="ds-name">' + esc(label) + '</div>' + dinnerHtml(iso, false) + '</div>';
+  }).join('') + '</div>';
 }
 
 function renderCalendar(){
@@ -938,9 +1008,16 @@ function renderCalendar(){
     var iso = addDaysIso(d.today, i);
     var evs = d.events.filter(function(e){ return e.allDay ? (e.dateIso <= iso && e.endDateIso >= iso) : e.dateIso === iso; });
     evs.sort(function(a, b){ if(a.allDay !== b.allDay) return a.allDay ? -1 : 1; return (a.start || '').localeCompare(b.start || ''); });
+    // Timed events carry a full ISO time with offset; meals use Central wall-clock hours.
+    var items = evs.concat(mealEvents(iso));
+    items.sort(function(a, b){
+      if(!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+      return centralMinutes(a) - centralMinutes(b);
+    });
     var label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : dayName(iso));
     cols.push('<div class="day' + (i === 0 ? ' today' : '') + '"><div class="day-head"><div class="day-name">' + esc(label) + '</div><div class="day-num">' + esc(i < 2 ? dayName(iso) + ', ' + shortDate(iso) : shortDate(iso)) + '</div>' + weatherHtml((d.weather || {})[iso]) + '</div>' +
-      '<div class="day-events">' + (evs.length ? evs.map(function(e){
+      '<div class="day-events">' + (items.length ? items.map(function(e){
+        if(e.meal) return mealCardHtml(e, i === 0);
         var past = !e.allDay && e.end && new Date(e.end).getTime() < now;
         return '<div class="ev ' + esc(e.category) + (past ? ' past' : '') + '"><div class="ev-time">' + (e.allDay ? 'All day' : esc(fmtTime(e.start) + ' – ' + fmtTime(e.end))) + '</div><div class="ev-title">' + esc(e.title) + '</div></div>';
       }).join('') : '<div class="day-empty">Nothing planned</div>') + '</div></div>');
@@ -1056,7 +1133,7 @@ function renderShopping(){
     if(!groups[c]) return;
     groups[c].sort(function(a, b){ return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
     html += '<div class="sh-dept">' + esc(c) + '</div>' + groups[c].map(function(it){
-      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span><span class="sh-name">' + esc(it.text) + '</span><button class="sh-del" aria-label="Remove">&times;</button></div>';
+      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span><span class="sh-name">' + esc(it.text) + '</span>' + (it.carried && !it.done ? '<span class="sh-carried">from last week</span>' : '') + '<button class="sh-del" aria-label="Remove">&times;</button></div>';
     }).join('');
   });
   $('shopList').innerHTML = html;
@@ -1207,7 +1284,7 @@ function showView(v){
   state.view = v;
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){ t.classList.toggle('active', t.getAttribute('data-view') === v); });
   Array.prototype.forEach.call(document.querySelectorAll('.view'), function(el){ el.classList.toggle('active', el.id === 'view-' + v); });
-  if(v === 'recipes') loadRecipes();
+  if(v === 'recipes'){ loadRecipes(); loadDinners(); }
   if(v === 'calendar' && !state.cal) loadCalendar();
   if(v === 'points') loadPoints();
   if(v === 'shop') loadShopping();
@@ -1386,6 +1463,9 @@ function init(){
   $('recScroll').addEventListener('click', function(e){
     if(e.target.closest('#recMoreBtn')){ state.recLimit += REC_PAGE; renderRecipes(); return; }
     var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id'));
+  });
+  document.addEventListener('click', function(e){
+    var dr = e.target.closest && e.target.closest('.dn-rec'); if(dr){ showRecipe(dr.getAttribute('data-rec')); }
   });
   var resetRecipes = function(){ state.recLimit = REC_PAGE; $('recScroll').scrollTop = 0; renderRecipes(); };
   $('recSearch').addEventListener('input', resetRecipes);
