@@ -599,7 +599,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-14b'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-14c'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -677,6 +677,14 @@ function centralParts(d){
   return o;
 }
 function centralHour(){ var h = Number(new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'2-digit', hour12:false }).format(new Date()).replace(/\D/g, '')); return h === 24 ? 0 : h; }
+function centralMinutes(e){
+  if(e.meal) return e.hour * 60;
+  if(!e.start) return 0;
+  // Google sends start times in Central wall-clock time (the function asks with timeZone=TZ), e.g. 2026-12-13T17:00:00-06:00.
+  var m = /T(\d\d):(\d\d)/.exec(String(e.start)); if(!m) return 0;
+  var h = Number(m[1]); m = Number(m[2]);
+  return h * 60 + m;
+}
 function fmtTime(iso){ return new Intl.DateTimeFormat('en-US', { timeZone:TZ, hour:'numeric', minute:'2-digit' }).format(new Date(iso)).replace(':00','').replace(' ',''); }
 function isoToLocalDate(iso){ var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
 function shortDate(iso){ return isoToLocalDate(iso).toLocaleDateString('en-US', { month:'short', day:'numeric' }); }
@@ -926,16 +934,31 @@ function loadCalendar(){
 function loadDinners(){
   return api({ action:'dinners', days:7 }).then(function(d){
     state.dinners = (d && d.dinners) || {};
+    state.meals = (d && d.meals) || {};
     if(state.cal) renderCalendar();
     renderDinnerStrip();
   }).catch(function(){ /* older function or offline: just leave dinners off */ });
 }
-function dinnerHtml(iso, big){
-  var dn = (state.dinners || {})[iso]; if(!dn) return '';
+/* Planned meals sit at fixed times among the day's events. */
+var MEAL_TIMES = [['breakfast', 'Breakfast', 8], ['lunch', 'Lunch', 12], ['snacks', 'Snacks', 15], ['dinner', 'Dinner', 18]];
+function mealEvents(iso){
+  var m = (state.meals || {})[iso] || {}, out = [];
+  MEAL_TIMES.forEach(function(t){
+    if(m[t[0]]) out.push({ meal:t[0], label:t[1], hour:t[2], dn:m[t[0]], start: iso + 'T' + String(t[2]).padStart(2,'0') + ':00' });
+  });
+  return out;
+}
+function mealCardHtml(me, big){
+  var h = me.hour % 12 || 12, ap = me.hour < 12 ? 'AM' : 'PM';
+  var icon = { breakfast:'🥞', lunch:'🥪', snacks:'🍎', dinner:'🍽' }[me.meal];
+  return dinnerHtml(null, big, me.dn, icon + ' ' + h + ap + ' · ' + me.label, me.meal);
+}
+function dinnerHtml(iso, big, dnIn, labelIn, meal){
+  var dn = dnIn || (state.dinners || {})[iso]; if(!dn) return '';
   var chips = (dn.recipes || []).map(function(r){
     return '<div role="button" class="dn-rec" data-rec="' + esc(r.id) + '">' + (r.thumb ? '<span class="dn-thumb" style="background-image:' + esc(bgUrl(r.thumb)) + '"></span>' : '') + '<span>' + esc(r.name) + '</span><b>›</b></div>';
   }).join('');
-  return '<div class="dn' + (big ? ' big' : '') + '"><div class="dn-label">🍽 Dinner</div><div class="dn-text">' + esc(dn.text) + '</div>' + chips + '</div>';
+  return '<div class="dn' + (big ? ' big' : '') + (meal ? ' ' + meal : '') + '"><div class="dn-label">' + esc(labelIn || '🍽 Dinner') + '</div><div class="dn-text">' + esc(dn.text) + '</div>' + chips + '</div>';
 }
 function renderDinnerStrip(){
   var el = $('dinnerStrip'); if(!el) return;
@@ -957,9 +980,16 @@ function renderCalendar(){
     var iso = addDaysIso(d.today, i);
     var evs = d.events.filter(function(e){ return e.allDay ? (e.dateIso <= iso && e.endDateIso >= iso) : e.dateIso === iso; });
     evs.sort(function(a, b){ if(a.allDay !== b.allDay) return a.allDay ? -1 : 1; return (a.start || '').localeCompare(b.start || ''); });
+    // Timed events carry a full ISO time with offset; meals use Central wall-clock hours.
+    var items = evs.concat(mealEvents(iso));
+    items.sort(function(a, b){
+      if(!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+      return centralMinutes(a) - centralMinutes(b);
+    });
     var label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : dayName(iso));
     cols.push('<div class="day' + (i === 0 ? ' today' : '') + '"><div class="day-head"><div class="day-name">' + esc(label) + '</div><div class="day-num">' + esc(i < 2 ? dayName(iso) + ', ' + shortDate(iso) : shortDate(iso)) + '</div>' + weatherHtml((d.weather || {})[iso]) + '</div>' +
-      '<div class="day-events">' + dinnerHtml(iso, i === 0) + (evs.length ? evs.map(function(e){
+      '<div class="day-events">' + (items.length ? items.map(function(e){
+        if(e.meal) return mealCardHtml(e, i === 0);
         var past = !e.allDay && e.end && new Date(e.end).getTime() < now;
         return '<div class="ev ' + esc(e.category) + (past ? ' past' : '') + '"><div class="ev-time">' + (e.allDay ? 'All day' : esc(fmtTime(e.start) + ' – ' + fmtTime(e.end))) + '</div><div class="ev-title">' + esc(e.title) + '</div></div>';
       }).join('') : '<div class="day-empty">Nothing planned</div>') + '</div></div>');
