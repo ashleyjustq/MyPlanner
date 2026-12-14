@@ -7874,8 +7874,9 @@ function hsKidCard(name, todayIso){
   const missedWk=mine.filter(t=>t.statusRaw==='DEFERRED' && (t.dueIso||'')>=wk).length;
   const head=document.createElement('div'); head.className='kid-head';
   head.innerHTML='<div class="kid-name"></div><div class="kid-meta"></div>';
-  head.querySelector('.kid-name').textContent=name;
-  head.querySelector('.kid-meta').textContent = kidHs ? (open.filter(t=>t.dueIso===todayIso).length+' due today · '+doneWk+' done · '+missedWk+' missed this week') : '';
+  const jobs = name==='Anyone'; // pick-up jobs: no Kid until a kid claims one on the board
+  head.querySelector('.kid-name').textContent = jobs ? 'Pick-up jobs' : name;
+  head.querySelector('.kid-meta').textContent = jobs ? (kidHs ? open.length+' waiting for someone · kids claim these on the board' : '') : kidHs ? (open.filter(t=>t.dueIso===todayIso).length+' due today · '+doneWk+' done · '+missedWk+' missed this week') : '';
   card.appendChild(head);
   const list=document.createElement('div');
   if(!kidHs){ const e=document.createElement('div'); e.className='empty-hint'; e.textContent=kidHsErr||'Loading…'; list.appendChild(e); }
@@ -7888,10 +7889,10 @@ function hsKidCard(name, todayIso){
   card.appendChild(list);
   // add: task, due, points -> HubSpot (owner David, Home, Kid, Kid - Points)
   const add=document.createElement('div'); add.className='kid-add hs';
-  const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder='Assign something to '+name+'…';
+  const inp=document.createElement('input'); inp.className='push-field-input'; inp.placeholder = jobs ? 'Post a job anyone can pick up…' : 'Assign something to '+name+'…';
   const dueWrap=document.createElement('label'); dueWrap.className='kid-due-field';
-  const dueLbl=document.createElement('span'); dueLbl.textContent='Due';
-  const due=document.createElement('input'); due.type='date'; due.setAttribute('aria-label','Due date');
+  const dueLbl=document.createElement('span'); dueLbl.textContent = jobs ? 'From' : 'Due';
+  const due=document.createElement('input'); due.type='date'; due.setAttribute('aria-label', jobs ? 'Show on the board from' : 'Due date');
   const dueTxt=document.createElement('span'); dueTxt.className='kid-due-txt'; dueTxt.textContent='Today';
   due.onchange=()=>{ dueTxt.textContent = due.value ? new Date(due.value+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Today'; dueWrap.classList.toggle('has', !!due.value); };
   dueWrap.append(dueLbl, dueTxt, due);
@@ -7900,6 +7901,7 @@ function hsKidCard(name, todayIso){
   const msg=document.createElement('div'); msg.className='kid-hs-note';
   const doAdd=async()=>{
     const v=inp.value.trim(); if(!v || btn.disabled) return;
+    if(jobs && !(Number(pts.value)>0)){ msg.textContent='Give the job some points so the kids know what it\'s worth.'; pts.focus(); return; }
     btn.disabled=true; btn.textContent='Adding…'; msg.textContent='';
     try{
       const { data, error } = await sb.functions.invoke('family-board', { body:{ action:'kidCreate', kid:name, subject:v, dueIso: due.value || todayIso, points: pts.value } });
@@ -7926,6 +7928,7 @@ function hsKidRow(t, todayIso){
   const txt=document.createElement('div'); txt.className='kid-text'+(t.done?' done':''); txt.textContent=t.subject;
   row.append(chk,txt);
   if(t.routine){ const r=document.createElement('span'); r.className='kid-routine'; r.textContent='routine'; row.appendChild(r); }
+  if(t.job){ const r=document.createElement('span'); r.className='kid-routine kid-prize'; r.textContent='open job'; row.appendChild(r); }
   if(t.prize){ const r=document.createElement('span'); r.className='kid-routine kid-prize'; r.textContent=t.done?'prize · approved':'prize · check to OK'; row.appendChild(r); }
   if(t.points){ const p=document.createElement('span'); p.className='kid-pts'; p.textContent=(t.points>0?'+':'')+t.points+' pts'; row.appendChild(p); }
   if(t.dueIso){ const d=document.createElement('span'); d.className='kid-due'; d.textContent = t.dueIso===todayIso ? 'Today' : new Date(t.dueIso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); if(!t.done && t.dueIso<todayIso){ d.classList.add('late'); d.textContent='Past due · '+d.textContent; } row.appendChild(d); }
@@ -7940,6 +7943,7 @@ function renderKids(){
   const wrap=document.getElementById('delegKids'); wrap.innerHTML='';
   const todayIso=isoDate(stripTime(new Date())), wk=kidsWeekStart();
   HS_KIDS.forEach(name=>wrap.appendChild(hsKidCard(name, todayIso)));
+  wrap.appendChild(hsKidCard('Anyone', todayIso));
   kidsData.people.forEach((p,pi)=>{
     if(HS_KIDS.includes(p.name)) return; // shown above from HubSpot
     const card=document.createElement('div'); card.className='kid-card';
