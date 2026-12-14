@@ -1118,6 +1118,7 @@
   .shop-group.collapsed .shop-group-body{display:none;}
   .shop-group-body{padding:4px 12px 8px;}
   .shop-row{align-items:center;}
+  .shop-carried{flex-shrink:0;font-size:13px;line-height:1;color:var(--muted);margin:0 -2px 0 2px;cursor:default;}
   .shop-dept-select{border:1px solid var(--border);border-radius:999px;background:#fff;font-family:inherit;font-size:12px;color:var(--muted);padding:4px 8px;max-width:118px;flex-shrink:0;}
   .shop-add-in{border:none;background:transparent;color:var(--accent-ink,#1D5F7A);font-family:inherit;font-size:13px;font-weight:600;padding:8px 2px;cursor:pointer;}
   @media (max-width:640px){ .shop-dept-select{max-width:92px;} }
@@ -3961,11 +3962,14 @@ async function mergeBoardShopping(key, rec){
     removed.forEach(t=>seen.delete(t));
   }
   rec.shopRemoved = [];
+  if(remote.shopCarried && !rec.shopCarried) rec.shopCarried = remote.shopCarried;
   const local = new Set(rec.shopping.map(shopTextOf));
   remote.shopping.forEach(it=>{
     const t = shopTextOf(it);
     if(!t || seen.has(t) || local.has(t)) return;
-    rec.shopping.push({ text: String(it.text||it).trim(), done: !!(it && it.done), cat: (it && it.cat) || 'Other' });
+    const copy = { text: String(it.text||it).trim(), done: !!(it && it.done), cat: (it && it.cat) || 'Other' };
+    if(it && it.carried) copy.carried = true;
+    rec.shopping.push(copy);
     local.add(t); added++;
   });
   return added;
@@ -3976,6 +3980,45 @@ async function saveMealsWithBoard(key, rec){
   noteShopSeen(key, rec);
   if(added && key === currentMealsKey && mealsData === rec) renderShoppingList();
   return sset(key, rec);
+}
+/* Groceries you didn't get carry into the new week. The first time this week's list is opened
+   (here or on the family board), unchecked items from the most recent earlier week on record
+   (up to 4 weeks back) are copied in, skipping any already on this week's list. Checked items
+   stay in the old week. rec.shopCarried marks the week as done, so it happens once and a
+   carried item you delete stays deleted. Same rule as the family-board function. */
+const SHOP_CARRY_WEEKS = 4;
+function shiftIsoDays(iso, n){ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+async function carryShoppingForward(key, rec, loadedFromServer){
+  if(!rec || rec.shopCarried || !currentUser) return false;
+  if(key !== 'meals-' + isoDate(mondayOfWeek(stripTime(new Date())))) return false; // only the current week
+  const mon = key.slice(6), keys = [key];
+  for(let i=1;i<=SHOP_CARRY_WEEKS;i++) keys.push('meals-' + shiftIsoDays(mon, -7*i));
+  const { data, error } = await sb.from('planner_data').select('key,value').eq('user_id', currentUser.id).in('key', keys);
+  if(error){ console.warn('shopping carry', error); return false; } // try again next time
+  const byKey = {}; (data||[]).forEach(r=>{ if(r && r.value) byKey[r.key] = r.value; });
+  const cur = byKey[key];
+  if(cur && !loadedFromServer) return false; // this page's copy didn't load — never save over the real one
+  if(cur && cur.shopCarried){ rec.shopCarried = cur.shopCarried; return false; }
+  const srcKey = keys.slice(1).find(k=>byKey[k]);
+  if(!Array.isArray(rec.shopping)) rec.shopping = [];
+  rec.shopCarried = srcKey ? srcKey.slice(6) : 'none';
+  const have = new Set(rec.shopping.map(shopTextOf));
+  ((srcKey && byKey[srcKey].shopping) || []).forEach(it=>{
+    if(typeof it==='string') it = { text: it, done: false };
+    if(!it || it.done) return;
+    const t = shopTextOf(it); if(!t || have.has(t)) return;
+    rec.shopping.push({ text: String(it.text).trim(), done: false, cat: it.cat || '', carried: true });
+    have.add(t);
+  });
+  return true;
+}
+async function loadMealsRecord(key, mondayIso){
+  const got = await sget(key);
+  const rec = got || seedMeals(mondayIso);
+  noteShopSeen(key, rec);
+  try{ if(await carryShoppingForward(key, rec, !!got)) await saveMealsWithBoard(key, rec); }
+  catch(e){ console.warn('shopping carry', e); }
+  return rec;
 }
 // Coming back to the planner: show anything the board added meanwhile.
 document.addEventListener('visibilitychange', async ()=>{
@@ -4146,8 +4189,7 @@ async function loadDay(){
   if(dayMealsKey === currentMealsKey && mealsData){
     dayMealsData = mealsData; // same week already loaded on the Week tab — share it live
   }else{
-    dayMealsData = (await sget(dayMealsKey)) || seedMeals(weekMonIso);
-    noteShopSeen(dayMealsKey, dayMealsData);
+    dayMealsData = await loadMealsRecord(dayMealsKey, weekMonIso);
   }
 
   renderDay();
@@ -4214,8 +4256,7 @@ async function loadWeek(){
   if(currentMealsKey === dayMealsKey && dayMealsData){
     mealsData = dayMealsData; // same week the Day tab is showing — share it live
   }else{
-    mealsData = (await sget(currentMealsKey)) || seedMeals(iso);
-    noteShopSeen(currentMealsKey, mealsData);
+    mealsData = await loadMealsRecord(currentMealsKey, iso);
   }
 
   weekDayTypes = await loadWeekDayTypes(weekViewDate);
@@ -5533,7 +5574,12 @@ function renderShoppingList(){
       sel.onchange=()=>{ val.cat=sel.value; renderShoppingList(); saveMealsDebounced(); };
       const del=document.createElement('button'); del.className='del-btn'; del.textContent='✕';
       del.onclick=()=>{ const i=mealsData.shopping.indexOf(val); if(i>-1) mealsData.shopping.splice(i,1); renderShoppingList(); saveMealsDebounced(); };
-      row.append(chk, inp, sel, del); body.appendChild(row);
+      if(val.carried){
+        const tag=document.createElement('span'); tag.className='shop-carried'; tag.textContent='↻';
+        tag.title='Carried over from last week'; tag.setAttribute('aria-label','Carried over from last week');
+        row.append(chk, tag, inp, sel, del);
+      }else row.append(chk, inp, sel, del);
+      body.appendChild(row);
     });
     const add=document.createElement('button'); add.type='button'; add.className='shop-add-in';
     add.textContent='+ add to '+dept;

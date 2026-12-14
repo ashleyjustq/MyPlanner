@@ -17,6 +17,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
    - read kids' point totals/history (Kid - Points on completed tasks) and the reward list,
    - read birthdays from the planner, and images in the Drive folder "Family Board Photos"
    - read this week's planner shopping list, add or remove an item, and tick items off
+     (unchecked items from last week carry into the new week the first time it's read)
    - read YouVersion's verse of the day (NLT), cached once a day in planner_data "board_votd"
    - read the family prayer wall and gratitude list; add a heart to a gratitude entry or a
      prayer to a request (counters only: each tap adds one), and add a new prayer request or
@@ -290,7 +291,34 @@ async function shopWeek() {
   rec.shopping = (Array.isArray(rec.shopping) ? rec.shopping : [])
     .map((it: any) => typeof it === "string" ? { text: it, done: false, cat: "" } : it)
     .filter((it: any) => it && typeof it === "object");
+  if (await carryShopping(key, rec)) await saveShopWeek(key, rec);
   return { key, rec };
+}
+/* Groceries nobody got carry into the new week (same rule as the planner's carryShoppingForward):
+   the first time this week's list is read, unchecked items from the most recent earlier week on
+   record (up to 4 weeks back) are copied in, skipping names already on the list. Checked items stay
+   in the old week; rec.shopCarried marks the week so it happens once. Returns true if rec changed. */
+const SHOP_CARRY_WEEKS = 4;
+async function carryShopping(key: string, rec: any) {
+  if (rec.shopCarried) return false;
+  const mon = key.slice(6), keys: string[] = [];
+  for (let i = 1; i <= SHOP_CARRY_WEEKS; i++) keys.push("meals-" + addDays(mon, -7 * i));
+  const { data, error } = await admin.from("planner_data").select("key,value").eq("user_id", ASHLEY_USER_ID).in("key", keys);
+  if (error) { console.error("shopping carry", error); return false; }
+  const byKey: Record<string, any> = {};
+  (data || []).forEach((r: any) => { if (r?.value) byKey[r.key] = r.value; });
+  const src = keys.find((k) => byKey[k]);
+  rec.shopCarried = src ? src.slice(6) : "none";
+  const have = new Set(rec.shopping.map((it: any) => String(it.text || "").trim().toLowerCase()));
+  for (let it of (src && Array.isArray(byKey[src].shopping) ? byKey[src].shopping : [])) {
+    if (typeof it === "string") it = { text: it, done: false };
+    if (!it || typeof it !== "object" || it.done) continue;
+    const t = String(it.text || "").trim();
+    if (!t || have.has(t.toLowerCase())) continue;
+    rec.shopping.push({ text: t, done: false, cat: it.cat || "", carried: true });
+    have.add(t.toLowerCase());
+  }
+  return true;
 }
 async function saveShopWeek(key: string, rec: unknown) {
   const { error } = await admin.from("planner_data")
@@ -298,7 +326,7 @@ async function saveShopWeek(key: string, rec: unknown) {
   if (error) throw new Error(error.message);
 }
 function shopOut(key: string, rec: any) {
-  return { week: key.slice(6), items: rec.shopping.map((it: any, i: number) => ({ i, text: String(it.text || ""), done: !!it.done, cat: it.cat || "" }))
+  return { week: key.slice(6), items: rec.shopping.map((it: any, i: number) => ({ i, text: String(it.text || ""), done: !!it.done, cat: it.cat || "", carried: !!it.carried }))
     .filter((it: any) => it.text.trim()) };
 }
 async function getShopping() { const { key, rec } = await shopWeek(); return shopOut(key, rec); }
