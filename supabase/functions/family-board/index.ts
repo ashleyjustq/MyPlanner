@@ -92,7 +92,7 @@ function addDays(d: string, n: number) {
 }
 
 /* ---- HubSpot ---- */
-const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points", "hs_task_body", "hs_repeat_status", "hs_task_repeat_interval"];
+const TASK_PROPS = ["hs_task_subject", "hs_task_status", "hs_timestamp", "hs_task_completion_date", "hubspot_owner_id", "kid", "kid__points", "hs_task_body", "hs_repeat_status", "hs_task_repeat_interval", "hs_createdate"];
 async function hsSearch(filters: unknown[], maxPages = 5) {
   const out: any[] = [];
   let after: string | undefined;
@@ -138,6 +138,7 @@ async function getChores() {
   const kids: Record<string, { open: any[]; done: any[] }> = {};
   PEOPLE.forEach((k) => (kids[k] = { open: [], done: [] }));
   const add = (t: any, isDone: boolean) => {
+    if (isPrize(t.properties)) return; // prize requests live on the Points tab, not the chore lists
     const k = kidOf(t.properties) || { kid: "David", title: String(t.properties?.hs_task_subject || "Untitled task") };
     const dueIso = centralDate(t.properties?.hs_timestamp);
     kids[k.kid][isDone ? "done" : "open"].push({
@@ -189,6 +190,11 @@ async function markMissed(ids: string[]) {
     if (!r.ok) throw new Error(`HubSpot ${r.status}: ${(await r.text()).slice(0, 200)}`);
   }
 }
+// A kid task with negative points is a prize: open = waiting for a parent's OK, completed = approved.
+function isPrize(props: any) {
+  const p = pointsOf(props);
+  return !!kidOf(props) && p !== null && p < 0;
+}
 // A repeating HubSpot task (repeat set, even if later stopped) -- vs a one-off.
 function isRepeating(props: any) {
   return props?.hs_repeat_status === "REPEATING" || !!props?.hs_task_repeat_interval;
@@ -212,8 +218,8 @@ async function getPoints() {
     { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
     { propertyName: "kid__points", operator: "HAS_PROPERTY" },
   ], 20);
-  const kids: Record<string, { total: number; week: number; missedWeek: number }> = {};
-  KIDS.forEach((k) => (kids[k] = { total: 0, week: 0, missedWeek: 0 }));
+  const kids: Record<string, { total: number; week: number; missedWeek: number; pending: number }> = {};
+  KIDS.forEach((k) => (kids[k] = { total: 0, week: 0, missedWeek: 0, pending: 0 }));
   // Week = Monday through today, Central time.
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const weekStart = addDays(today, -((dow + 6) % 7));
@@ -246,12 +252,76 @@ async function getPoints() {
   }
   history.sort((a, b) => b._ts - a._ts);
   history.forEach((h) => delete h._ts);
-  const { data: rw } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", "board_rewards").maybeSingle();
-  const rewards = (Array.isArray(rw?.value) ? rw!.value : [])
-    .filter((r: any) => r && r.name && Number(r.points) > 0)
+  // Prize requests still waiting for a parent: their points are held (not spendable twice).
+  const pending: any[] = [];
+  for (const t of await openPrizes()) {
+    const k = kidOf(t.properties);
+    if (!k) continue;
+    const pts = -(pointsOf(t.properties) || 0);
+    kids[k.kid].pending += pts;
+    pending.push({ id: t.id, kid: k.kid, title: k.title.replace(/^Prize\s*[–-]\s*/, ""), points: pts, at: t.properties?.hs_createdate || null });
+  }
+  const rewards = (await readRewards())
     .map((r: any) => ({ name: String(r.name), points: Number(r.points), emoji: String(r.emoji || "🎁") }))
     .sort((a: any, b: any) => a.points - b.points);
-  return { today, weekStart, kids, history: history.slice(0, 25), rewards };
+  return { today, weekStart, kids, history: history.slice(0, 25), rewards, pending };
+}
+async function openPrizes() {
+  return (await hsSearch([
+    { propertyName: "hubspot_owner_id", operator: "EQ", value: DAVID_OWNER_ID },
+    { propertyName: "kid__points", operator: "LT", value: "0" },
+    { propertyName: "hs_task_status", operator: "IN", values: ["NOT_STARTED", "IN_PROGRESS", "WAITING"] },
+  ], 2)).filter((t: any) => isPrize(t.properties));
+}
+async function readRewards() {
+  const { data: rw } = await admin.from("planner_data").select("value").eq("user_id", ASHLEY_USER_ID).eq("key", "board_rewards").maybeSingle();
+  return (Array.isArray(rw?.value) ? rw!.value : []).filter((r: any) => r && r.name && Number(r.points) > 0);
+}
+// A kid asks for a prize: creates an open David-owned kid task with negative points. A parent
+// approves by checking it off (planner Kids card, David's planner or HubSpot); anyone can
+// cancel it from the board (that deletes the request).
+async function redeemPrize(kidIn: string, rewardName: string) {
+  const kid = KIDS.find((k) => k.toLowerCase() === String(kidIn || "").toLowerCase());
+  const reward = (await readRewards()).find((r: any) => String(r.name) === String(rewardName || ""));
+  if (!kid || !reward) return json({ error: "Pick a kid and a prize" }, 400);
+  const cost = Math.round(Number(reward.points));
+  const pts = await getPoints();
+  const k = pts.kids[kid];
+  if (k.total - k.pending < cost) return json({ error: `${kid} needs ${cost - (k.total - k.pending)} more points`, points: pts }, 409);
+  const today = centralToday();
+  const properties: Record<string, string> = {
+    hs_task_subject: `${kid}: Prize – ${reward.name} ${reward.emoji || "🎁"}`.trim(),
+    hs_task_body: `<p>${kid} asked for this prize on the family board (${cost} points). Check it off to approve, or cancel it on the board's Points tab.</p>`,
+    hs_task_status: "NOT_STARTED", hs_task_priority: "MEDIUM",
+    hs_timestamp: String(new Date(`${today}T12:00:00${centralOffset(today)}`).getTime()),
+    hubspot_owner_id: DAVID_OWNER_ID, projectclient: "Home", kid, kid__points: String(-cost), ...KID_TASK_PIPELINE,
+  };
+  const r = await fetch("https://api.hubapi.com/crm/v3/objects/tasks", {
+    method: "POST", headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ properties }),
+  });
+  if (!r.ok) return json({ error: `HubSpot ${r.status}: ${(await r.text()).slice(0, 300)}` }, 502);
+  const d = await r.json();
+  const after = await getPoints();
+  // The search index lags a few seconds: make sure the new request shows right away.
+  if (!after.pending.some((p: any) => p.id === d.id)) {
+    after.kids[kid].pending += cost;
+    after.pending.unshift({ id: d.id, kid, title: `${reward.name} ${reward.emoji || "🎁"}`.trim(), points: cost, at: new Date().toISOString() });
+  }
+  return json({ success: true, points: after });
+}
+async function cancelPrize(id: string) {
+  if (!/^\d+$/.test(String(id || ""))) return json({ error: "Bad id" }, 400);
+  const r = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${id}?properties=${TASK_PROPS.join(",")}`, { headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}` } });
+  if (!r.ok) return json({ error: "Not found" }, 404);
+  const t = await r.json();
+  if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID || !isPrize(t.properties)) return json({ error: "Not a prize request" }, 403);
+  if (t.properties?.hs_task_status === "COMPLETED") return json({ error: "That prize was already approved" }, 409);
+  const d = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${HUBSPOT_TOKEN}` } });
+  if (!d.ok && d.status !== 404) return json({ error: `HubSpot ${d.status}: ${(await d.text()).slice(0, 200)}` }, 502);
+  const after = await getPoints();
+  after.pending = after.pending.filter((p: any) => p.id !== id);
+  return json({ success: true, points: after });
 }
 
 /* ---- Shopping list: the planner's list for this week (planner_data "meals-<Monday>", .shopping) ----
@@ -487,7 +557,7 @@ async function listKidTasks(fromIso: string, toIso: string) {
     const st = t.properties?.hs_task_status || "";
     return { id: t.id, kid: k?.kid || null, subject: k?.title || t.properties?.hs_task_subject || "Untitled task",
       done: st === "COMPLETED", status: STATUS_LABELS[st] || st, statusRaw: st, dueIso: centralDate(t.properties?.hs_timestamp),
-      points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body), repeating: isRepeating(t.properties) };
+      points: pointsOf(t.properties), routine: !!stepsOf(t.properties?.hs_task_body), repeating: isRepeating(t.properties), prize: isPrize(t.properties) };
   }).filter((t: any) => t.kid);
 }
 async function createKidTask(body: any) {
@@ -563,6 +633,7 @@ async function setChoreDone(taskId: string, done: boolean) {
   if (t.properties?.hubspot_owner_id !== DAVID_OWNER_ID) {
     return json({ error: "Not a family-board task" }, 403);
   }
+  if (isPrize(t.properties)) return json({ error: "A parent okays prizes" }, 403);
   if (dueBeforeToday(t.properties)) return json({ error: "That chore was due on an earlier day" }, 409);
   const p = await fetch(`https://api.hubapi.com/crm/v3/objects/tasks/${taskId}`, {
     method: "PATCH",
@@ -814,6 +885,8 @@ Deno.serve(async (req) => {
     if (action === "dinners") return json(await getDinners(Math.min(14, Math.max(1, Number(body.days) || 7))));
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
     if (action === "points") return json(await getPoints());
+    if (action === "redeem") return await redeemPrize(String(body.kid || ""), String(body.reward || ""));
+    if (action === "redeemCancel") return await cancelPrize(String(body.id || ""));
     if (action === "photos") return json(await getPhotos());
     if (action === "photo") return await getPhoto(String(body.id || ""));
     if (action === "calendar") return json(await getCalendar(Math.min(14, Math.max(1, Number(body.days) || 7))));
