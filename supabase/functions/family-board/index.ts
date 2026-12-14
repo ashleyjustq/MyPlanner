@@ -574,6 +574,44 @@ async function setChoreDone(taskId: string, done: boolean) {
 }
 
 /* ---- Recipes (read-only) ---- */
+/* ---- Planned dinners: planner_data "meals-<Monday>".plan[day].dinner (the Meal Plan, not the log) ----
+   For each day from today, the dinner text plus any recipes whose name appears in it
+   (the planner's "Add to meal plan" writes the recipe name), so the board can open them. */
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+async function getDinners(days: number) {
+  const today = centralToday();
+  const isos = Array.from({ length: days }, (_v, i) => addDays(today, i));
+  const keys = [...new Set(isos.map((d) => "meals-" + mondayOf(d)))];
+  const [{ data: rows, error }, { data: recs, error: rErr }] = await Promise.all([
+    admin.from("planner_data").select("key,value").eq("user_id", ASHLEY_USER_ID).in("key", keys),
+    admin.from("recipes").select("id,name,thumb").eq("user_id", ASHLEY_USER_ID).range(0, 1999),
+  ]);
+  if (error) throw error;
+  if (rErr) throw rErr;
+  const byKey: Record<string, any> = {};
+  (rows || []).forEach((r: any) => { byKey[r.key] = r.value; });
+  const recipes = (recs || []).filter((r: any) => r.name && r.name.trim().length >= 3)
+    .sort((a: any, b: any) => b.name.length - a.name.length);
+  const out: Record<string, unknown> = {};
+  isos.forEach((iso) => {
+    const rec = byKey["meals-" + mondayOf(iso)];
+    const dow = (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const text = String(rec?.plan?.[DAY_KEYS[dow]]?.dinner || "").trim();
+    if (!text) return;
+    let rest = text.toLowerCase();
+    const found: any[] = [];
+    recipes.forEach((r: any) => {
+      const n = r.name.trim().toLowerCase();
+      const at = rest.indexOf(n);
+      if (at < 0) return;
+      found.push({ id: r.id, name: r.name, thumb: r.thumb || null, at });
+      rest = rest.slice(0, at) + " ".repeat(n.length) + rest.slice(at + n.length); // don't match "Rice" inside "Fried Rice"
+    });
+    found.sort((a, b) => a.at - b.at);
+    out[iso] = { text, recipes: found.map(({ at: _a, ...r }) => r) };
+  });
+  return { today, dinners: out };
+}
 async function getRecipes() {
   const { data, error } = await admin.from("recipes")
     .select("id,name,categories,favorite,rating,total_time,servings,thumb")
@@ -764,6 +802,7 @@ Deno.serve(async (req) => {
     if (action === "setStep") return await setStep(String(body.taskId), Number(body.step), !!body.done);
     if (action === "setDone") return await setChoreDone(String(body.taskId), !!body.done);
     if (action === "recipes") return json(await getRecipes());
+    if (action === "dinners") return json(await getDinners(Math.min(14, Math.max(1, Number(body.days) || 7))));
     if (action === "recipe") return json(await getRecipe(String(body.id || "")));
     if (action === "points") return json(await getPoints());
     if (action === "photos") return json(await getPhotos());

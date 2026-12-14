@@ -225,6 +225,25 @@
   .legend span.home::before{background:var(--home);}
   .legend span.church::before{background:var(--church);}
 
+  /* ---- Planned dinners (calendar days + Recipes strip) ---- */
+  .dn{border-radius:var(--r-sm);padding:10px 12px;background:#FFF6E8;border-left:6px solid #F2A541;}
+  .dn-label{font-size:12px;font-weight:800;color:#B86E00;text-transform:uppercase;letter-spacing:.05em;}
+  .dn-text{font-size:15px;font-weight:600;line-height:1.25;margin-top:2px;word-wrap:break-word;}
+  .dn.big .dn-text{font-size:18px;}
+  .dn-rec{display:flex;align-items:center;margin-top:8px;background:#fff;border-radius:12px;padding:6px 10px 6px 6px;cursor:pointer;font-size:15px;font-weight:700;color:var(--ink);box-shadow:0 4px 12px -6px rgba(30,24,48,.25);}
+  .dn-rec:active{transform:scale(.97);}
+  .dn-rec span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .dn-rec .dn-thumb{flex:none;width:34px;height:34px;border-radius:9px;background-size:cover;background-position:center;margin-right:8px;}
+  .dn-rec b{flex:none;color:#B86E00;font-size:20px;margin-left:6px;}
+  .dinner-strip{margin-bottom:20px;}
+  .ds-title{font-family:'Inter',sans-serif;font-weight:800;font-size:24px;margin:0 0 12px 4px;}
+  .ds-row{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;}
+  .ds-day{flex:none;width:250px;background:#fff;border-radius:var(--r-md);padding:12px;box-shadow:0 10px 30px -14px rgba(30,24,48,.22);}
+  .ds-day + .ds-day{margin-left:14px;}
+  .ds-day.today{outline:3px solid var(--accent);}
+  .ds-name{font-family:'Inter',sans-serif;font-weight:800;font-size:18px;margin-bottom:8px;}
+  .ds-day.today .ds-name{color:var(--accent);}
+
   /* ---- Recipes ---- */
   #view-recipes{flex-direction:column;}
   .rec-bar{margin-bottom:16px;}
@@ -521,7 +540,7 @@
       <select id="recCat"><option value="">All categories</option></select>
       <span class="rec-count" id="recCount"></span>
     </div>
-    <div class="rec-scroll" id="recScroll"><div class="rec-grid" id="recGrid"><div class="spin"></div></div><div id="recMore"></div></div>
+    <div class="rec-scroll" id="recScroll"><div class="dinner-strip" id="dinnerStrip" style="display:none"></div><div class="rec-grid" id="recGrid"><div class="spin"></div></div><div id="recMore"></div></div>
   </div>
 </div>
 
@@ -580,7 +599,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-14a'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-14b'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -899,8 +918,35 @@ function renderCountdown(){
 
 /* ---------- Calendar ---------- */
 function loadCalendar(){
+  loadDinners();
   return api({ action:'calendar', days:7 }).then(function(d){ state.cal = d; renderCalendar(); renderCountdown(); })
     .catch(function(e){ if(e.code === 401) return unpaired(); if(!state.cal) $('view-calendar').innerHTML = errorCard('Couldn\'t load the calendar', e.message); });
+}
+/* Planned dinners from Mom's Meal Plan (next 7 days), each linked to its recipe when one matches. */
+function loadDinners(){
+  return api({ action:'dinners', days:7 }).then(function(d){
+    state.dinners = (d && d.dinners) || {};
+    if(state.cal) renderCalendar();
+    renderDinnerStrip();
+  }).catch(function(){ /* older function or offline: just leave dinners off */ });
+}
+function dinnerHtml(iso, big){
+  var dn = (state.dinners || {})[iso]; if(!dn) return '';
+  var chips = (dn.recipes || []).map(function(r){
+    return '<div role="button" class="dn-rec" data-rec="' + esc(r.id) + '">' + (r.thumb ? '<span class="dn-thumb" style="background-image:' + esc(bgUrl(r.thumb)) + '"></span>' : '') + '<span>' + esc(r.name) + '</span><b>›</b></div>';
+  }).join('');
+  return '<div class="dn' + (big ? ' big' : '') + '"><div class="dn-label">🍽 Dinner</div><div class="dn-text">' + esc(dn.text) + '</div>' + chips + '</div>';
+}
+function renderDinnerStrip(){
+  var el = $('dinnerStrip'); if(!el) return;
+  var d = state.dinners || {}, isos = Object.keys(d).sort();
+  if(!isos.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+  var today = state.cal ? state.cal.today : isos[0];
+  el.style.display = '';
+  el.innerHTML = '<div class="ds-title">Dinners this week</div><div class="ds-row">' + isos.map(function(iso){
+    var label = iso === today ? 'Tonight' : dayName(iso);
+    return '<div class="ds-day' + (iso === today ? ' today' : '') + '"><div class="ds-name">' + esc(label) + '</div>' + dinnerHtml(iso, false) + '</div>';
+  }).join('') + '</div>';
 }
 
 function renderCalendar(){
@@ -913,7 +959,7 @@ function renderCalendar(){
     evs.sort(function(a, b){ if(a.allDay !== b.allDay) return a.allDay ? -1 : 1; return (a.start || '').localeCompare(b.start || ''); });
     var label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : dayName(iso));
     cols.push('<div class="day' + (i === 0 ? ' today' : '') + '"><div class="day-head"><div class="day-name">' + esc(label) + '</div><div class="day-num">' + esc(i < 2 ? dayName(iso) + ', ' + shortDate(iso) : shortDate(iso)) + '</div>' + weatherHtml((d.weather || {})[iso]) + '</div>' +
-      '<div class="day-events">' + (evs.length ? evs.map(function(e){
+      '<div class="day-events">' + dinnerHtml(iso, i === 0) + (evs.length ? evs.map(function(e){
         var past = !e.allDay && e.end && new Date(e.end).getTime() < now;
         return '<div class="ev ' + esc(e.category) + (past ? ' past' : '') + '"><div class="ev-time">' + (e.allDay ? 'All day' : esc(fmtTime(e.start) + ' – ' + fmtTime(e.end))) + '</div><div class="ev-title">' + esc(e.title) + '</div></div>';
       }).join('') : '<div class="day-empty">Nothing planned</div>') + '</div></div>');
@@ -1148,7 +1194,7 @@ function showView(v){
   state.view = v;
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){ t.classList.toggle('active', t.getAttribute('data-view') === v); });
   Array.prototype.forEach.call(document.querySelectorAll('.view'), function(el){ el.classList.toggle('active', el.id === 'view-' + v); });
-  if(v === 'recipes') loadRecipes();
+  if(v === 'recipes'){ loadRecipes(); loadDinners(); }
   if(v === 'calendar' && !state.cal) loadCalendar();
   if(v === 'points') loadPoints();
   if(v === 'shop') loadShopping();
@@ -1317,6 +1363,9 @@ function init(){
   $('recScroll').addEventListener('click', function(e){
     if(e.target.closest('#recMoreBtn')){ state.recLimit += REC_PAGE; renderRecipes(); return; }
     var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id'));
+  });
+  document.addEventListener('click', function(e){
+    var dr = e.target.closest && e.target.closest('.dn-rec'); if(dr){ showRecipe(dr.getAttribute('data-rec')); }
   });
   var resetRecipes = function(){ state.recLimit = REC_PAGE; $('recScroll').scrollTop = 0; renderRecipes(); };
   $('recSearch').addEventListener('input', resetRecipes);
