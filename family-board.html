@@ -345,6 +345,7 @@
   .sh-item .box svg{width:22px;height:22px;}
   .sh-item.done{color:#A9A6B8;background:#FBFCFE;}
   .sh-item.done .sh-name{text-decoration:line-through;}
+  .sh-carried{font-size:14px;font-weight:600;color:#8A93A6;background:#EEF1F6;border-radius:999px;padding:3px 10px;margin-left:10px;white-space:nowrap;}
   .sh-item.done .box{background:var(--family);border-color:var(--family);}
   .sh-item.pending{opacity:.55;}
   .sh-item .sh-name{flex:1;}
@@ -579,7 +580,7 @@
 
 <script>
 'use strict';
-var BUILD = '2026-12-13b'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-14a'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -1028,7 +1029,7 @@ function renderShopping(){
     if(!groups[c]) return;
     groups[c].sort(function(a, b){ return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
     html += '<div class="sh-dept">' + esc(c) + '</div>' + groups[c].map(function(it){
-      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span><span class="sh-name">' + esc(it.text) + '</span><button class="sh-del" aria-label="Remove">&times;</button></div>';
+      return '<div class="sh-item' + (it.done ? ' done' : '') + '" data-i="' + it.i + '" data-text="' + esc(it.text) + '"><span class="box">' + (it.done ? CHECK_SVG : '') + '</span><span class="sh-name">' + esc(it.text) + '</span>' + (it.carried && !it.done ? '<span class="sh-carried">from last week</span>' : '') + '<button class="sh-del" aria-label="Remove">&times;</button></div>';
     }).join('');
   });
   $('shopList').innerHTML = html;
