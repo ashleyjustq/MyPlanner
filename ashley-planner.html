@@ -1326,7 +1326,6 @@
   .rec-shop-item select{margin-left:auto;font-size:11.5px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;flex:none;max-width:110px;}
   .rec-shop-hdr{font-weight:700;font-size:12.5px;padding:10px 0 2px;color:var(--muted);}
   .rec-form textarea.push-field-input{min-height:120px;resize:vertical;}
-  .rec-import-status{font-size:13px;color:var(--muted);margin:6px 0 12px;}
   .rec-empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:14px;}
   /* Recipe detail: ingredients left, header + directions right (Paprika-style) */
   #recDetailOverlay .fullpage-modal-inner{max-width:1100px;}
@@ -2497,14 +2496,8 @@
         </select>
         <button class="rec-btn" id="recFavBtn" type="button">♥ Favorites</button>
       </div>
-      <div class="rec-import-status" id="recImportStatus" style="display:none;"></div>
       <div class="rec-count" id="recCount"></div>
       <div class="rec-grid" id="recGrid"></div>
-      <div style="margin-top:18px;display:flex;justify-content:flex-end;">
-        <label class="rec-btn" style="font-weight:500;color:var(--muted);">Import from Paprika…
-          <input type="file" id="recImportFile" accept=".paprikarecipes,.zip" style="display:none;">
-        </label>
-      </div>
     </div>
     </div>
   </div>
@@ -6748,7 +6741,7 @@ function renderRecipeGrid(){
   const list=recFiltered();
   document.getElementById('recCount').textContent = recipes.length ? (list.length===recipes.length ? recipes.length+' recipes' : list.length+' of '+recipes.length+' recipes') : '';
   if(!recipes.length){
-    grid.innerHTML='<div class="rec-empty">No recipes yet. Tap <b>Import from Paprika…</b> below to bring in your Paprika export, or add one with <b>+ New recipe</b>.</div>';
+    grid.innerHTML='<div class="rec-empty">No recipes yet. Add one with <b>+ New recipe</b>.</div>';
     return;
   }
   if(!list.length){ grid.innerHTML='<div class="rec-empty">Nothing matches.</div>'; return; }
@@ -7117,81 +7110,6 @@ async function saveRecEdit(){
   btn.disabled=false; btn.textContent='Save recipe';
 }
 
-/* ---------- Paprika import (runs in the browser under your own login) ----------
-   A .paprikarecipes file is a zip of .paprikarecipe entries, each a gzipped
-   JSON recipe with its photo inline as base64. Re-running is safe: rows are
-   keyed on (user_id, paprika_uid) and existing ones are skipped. */
-let recJsZipPromise=null;
-function recLoadJsZip(){
-  if(window.JSZip) return Promise.resolve(window.JSZip);
-  if(!recJsZipPromise) recJsZipPromise=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload=()=>res(window.JSZip); s.onerror=()=>rej(new Error('Could not load the unzip library')); document.head.appendChild(s); });
-  return recJsZipPromise;
-}
-async function recGunzipJson(u8){
-  const ds=new DecompressionStream('gzip');
-  const txt=await new Response(new Blob([u8]).stream().pipeThrough(ds)).text();
-  return JSON.parse(txt);
-}
-async function importPaprika(file){
-  const status=document.getElementById('recImportStatus');
-  const say=(m)=>{ status.style.display='block'; status.textContent=m; };
-  try{
-    if(typeof DecompressionStream==='undefined') throw new Error('This browser can\'t unpack the file — try Chrome or an up-to-date Safari.');
-    say('Reading '+file.name+'…');
-    const JSZip=await recLoadJsZip();
-    const zip=await JSZip.loadAsync(file);
-    const entries=Object.values(zip.files).filter(f=>!f.dir && /\.paprikarecipe$/i.test(f.name));
-    if(!entries.length) throw new Error('No recipes found in that file. Export from Paprika using "Paprika Recipe Format".');
-    await loadRecipes();
-    const existing=new Set(recipes.map(r=>r.paprika_uid).filter(Boolean));
-    let done=0, added=0, skipped=0, failed=0;
-    const BATCH=8;
-    for(let i=0;i<entries.length;i+=BATCH){
-      const chunk=entries.slice(i,i+BATCH);
-      const rows=[], photos={};
-      for(const ent of chunk){
-        try{
-          const d=await recGunzipJson(await ent.async('uint8array'));
-          if(!d.uid || !d.name){ failed++; continue; }
-          if(existing.has(d.uid)){ skipped++; continue; }
-          let thumb=null;
-          if(d.photo_data){
-            try{ const v=await recPhotoVariants('data:image/jpeg;base64,'+d.photo_data); thumb=v.thumb; photos[d.uid]=v.full; }catch(_){}
-          }
-          rows.push({
-            user_id: currentUser.id, paprika_uid: d.uid, name: String(d.name).trim(),
-            ingredients: d.ingredients||null, directions: d.directions||null, notes: d.notes||null,
-            nutrition: d.nutritional_info||null, servings: d.servings||null, prep_time: d.prep_time||null,
-            cook_time: d.cook_time||null, source: d.source||null, source_url: d.source_url||null,
-            rating: parseInt(d.rating,10)||0, categories: Array.isArray(d.categories)?d.categories:[],
-            difficulty: d.difficulty||null, thumb,
-            created_at: d.created ? new Date(d.created.replace(' ','T')).toISOString() : new Date().toISOString()
-          });
-        }catch(e){ console.error('import entry failed', ent.name, e); failed++; }
-      }
-      if(rows.length){
-        const { data, error } = await sb.from('recipes').upsert(rows, {onConflict:'user_id,paprika_uid', ignoreDuplicates:true}).select('id,paprika_uid');
-        if(error) throw error;
-        const ph=(data||[]).filter(r=>photos[r.paprika_uid]).map(r=>({recipe_id:r.id, user_id:currentUser.id, data:photos[r.paprika_uid]}));
-        if(ph.length){
-          const { error:pe } = await sb.from('recipe_photos').upsert(ph, {onConflict:'recipe_id', ignoreDuplicates:true});
-          if(pe) console.error('photo batch failed', pe);
-        }
-        added += (data||[]).length;
-        rows.forEach(r=>existing.add(r.paprika_uid));
-      }
-      done += chunk.length;
-      say('Importing… '+done+' of '+entries.length);
-    }
-    await loadRecipes(true);
-    renderRecipeChips(); renderRecipeGrid();
-    say('Import done: '+added+' added'+(skipped?', '+skipped+' already here':'')+(failed?', '+failed+' couldn\'t be read':'')+'. You now have '+recipes.length+' recipes.');
-  }catch(e){
-    console.error('importPaprika', e);
-    say('Import stopped: '+(e.message||e)+' Anything already imported is saved — run it again to pick up the rest.');
-  }
-}
-
 function initRecipes(){
   document.getElementById('recSearch').addEventListener('input', debounce(renderRecipeGrid,150));
   document.getElementById('recSort').onchange=renderRecipeGrid;
@@ -7199,7 +7117,6 @@ function initRecipes(){
   document.getElementById('recType').onchange=(e)=>{ recFilterType=e.target.value; renderRecipeGrid(); };
   document.getElementById('recFavBtn').onclick=()=>{ recFavOnly=!recFavOnly; document.getElementById('recFavBtn').classList.toggle('on',recFavOnly); renderRecipeGrid(); };
   document.getElementById('recNewBtn').onclick=()=>openRecEdit(null);
-  document.getElementById('recImportFile').onchange=(e)=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPaprika(f); };
   document.getElementById('recDetailClose').onclick=closeRecipe;
   document.getElementById('recEditClose').onclick=()=>document.getElementById('recEditOverlay').classList.remove('show');
   document.getElementById('recEditCancel').onclick=()=>document.getElementById('recEditOverlay').classList.remove('show');
