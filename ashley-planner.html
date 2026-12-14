@@ -1488,7 +1488,7 @@
   .kid-name{font-weight:700;font-size:16px;} .kid-meta{font-size:12px;color:var(--muted);}
   .kid-task{display:flex;align-items:center;gap:10px;padding:6px 0;}
   .kid-text{flex:1;font-size:14.5px;} .kid-text.done{text-decoration:line-through;color:var(--muted);}
-  .kid-due{font-size:12px;color:var(--muted);background:var(--sky-soft);border-radius:999px;padding:2px 8px;} .kid-due.late{color:#D9534F;background:#FCE8E8;}
+  .kid-due{font-size:12px;color:var(--muted);background:var(--sky-soft);border-radius:999px;padding:2px 8px;} .kid-routine.kid-prize{background:#FFF7E0;color:#B07A00;} .kid-due.late{color:#D9534F;background:#FCE8E8;}
   .kid-add{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;margin-top:8px;align-items:stretch;}
   .kid-add > *{min-width:0;box-sizing:border-box;}
   #delegKids + .kid-add,.card > .kid-add:last-child{grid-template-columns:minmax(0,1fr) auto;}
@@ -7874,6 +7874,7 @@ function hsKidRow(t, todayIso){
   const txt=document.createElement('div'); txt.className='kid-text'+(t.done?' done':''); txt.textContent=t.subject;
   row.append(chk,txt);
   if(t.routine){ const r=document.createElement('span'); r.className='kid-routine'; r.textContent='routine'; row.appendChild(r); }
+  if(t.prize){ const r=document.createElement('span'); r.className='kid-routine kid-prize'; r.textContent=t.done?'prize · approved':'prize · check to OK'; row.appendChild(r); }
   if(t.points){ const p=document.createElement('span'); p.className='kid-pts'; p.textContent=(t.points>0?'+':'')+t.points+' pts'; row.appendChild(p); }
   if(t.dueIso){ const d=document.createElement('span'); d.className='kid-due'; d.textContent = t.dueIso===todayIso ? 'Today' : new Date(t.dueIso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); if(!t.done && t.dueIso<todayIso){ d.classList.add('late'); d.textContent='Past due · '+d.textContent; } row.appendChild(d); }
   return row;

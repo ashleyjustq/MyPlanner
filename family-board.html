@@ -192,6 +192,16 @@
   .hist-pts.neg{color:var(--overdue);}
   .hist-row.missed .hist-title{color:var(--muted);}
   .hist-pts.miss{color:var(--overdue);font-size:13px;text-transform:uppercase;letter-spacing:.06em;width:70px;}
+  .pt-held{font-size:13px;font-weight:700;color:#B07A00;margin-top:6px;}
+  .rw-in{cursor:pointer;transition:transform .12s;}
+  .rw-in:active{transform:scale(.97);}
+  .rw-in:not(.can){opacity:.6;}
+  .rw-hint{font-size:14px;color:var(--muted);font-weight:600;margin-left:8px;}
+  .rd-cancel{flex:none;margin-left:12px;border:0;border-radius:999px;background:#F1F4F9;color:var(--ink);font:700 14px Inter,sans-serif;padding:8px 14px;cursor:pointer;}
+  .rd-cancel.arm{background:#E5484D;color:#fff;}
+  .fa-who button[disabled]{opacity:.4;}
+  .fa-who button small{font-size:.65em;font-weight:700;}
+  .rd-note{font-size:17px;color:var(--muted);margin:4px 0 0;text-align:left;}
   .pt-missed{font-size:13px;font-weight:700;color:var(--overdue);margin-top:6px;}
 
   /* ---- Calendar ---- */
@@ -575,11 +585,22 @@
   </div>
 </div>
 
+<div class="fa-modal" id="rdModal">
+  <div class="center-card">
+    <h2 id="rdTitle"></h2>
+    <div class="fa-who-l">Who's asking for it?</div>
+    <div class="fa-who" id="rdWho"></div>
+    <p class="rd-note">Mom or Dad will OK it. Your points are saved for it until then.</p>
+    <div class="fa-err" id="rdErr"></div>
+    <div class="fa-btns"><button class="btn ghost" id="rdCancel">Not now</button><button class="btn" id="rdSave" disabled>Ask for it</button></div>
+  </div>
+</div>
+
 <div class="banner" id="banner"></div>
 
 <script>
 'use strict';
-var BUILD = '2026-12-13b'; // bump on every change: open screens notice and reload themselves
+var BUILD = '2026-12-14a'; // bump on every change: open screens notice and reload themselves
 var FN_URL = 'https://nqagqsuwwoiyraiqwgau.supabase.co/functions/v1/family-board';
 var KEY_STORE = 'familyBoardKey';
 var KIDS = ['Anthony','Daniel','Arabelle'];
@@ -808,7 +829,8 @@ function renderPoints(){
   var d = state.points; if(!d) return;
   var rewards = d.rewards || [];
   var kidsHtml = KIDS.map(function(kid){
-    var k = d.kids[kid] || { total:0, week:0 };
+    var k0 = d.kids[kid] || { total:0, week:0, pending:0 };
+    var k = { total: k0.total - (k0.pending || 0), week: k0.week, missedWeek: k0.missedWeek, pending: k0.pending || 0 };
     var next = null; for(var i = 0; i < rewards.length; i++){ if(rewards[i].points > k.total){ next = rewards[i]; break; } }
     var pct = next ? Math.max(0, Math.min(100, Math.round(k.total / next.points * 100))) : 100;
     var nextTxt = !rewards.length ? 'Keep earning points!' : next ? ('Next: ' + next.name + ' · ' + (next.points - k.total) + ' to go') : 'Enough for any reward!';
@@ -816,11 +838,12 @@ function renderPoints(){
       (k.week ? '<span class="pt-week">+' + k.week + ' this week</span>' : '') + '</div>' +
       '<div class="pt-total">' + k.total + '<small>pts</small></div><div class="pt-next">' + esc(nextTxt) + '</div>' +
       '<div class="pt-bar"><i style="width:' + pct + '%"></i></div>' +
+      (k.pending ? '<div class="pt-held">' + k.pending + ' pts waiting for a parent\'s OK</div>' : '') +
       (k.missedWeek ? '<div class="pt-missed">Missed ' + k.missedWeek + (k.missedWeek === 1 ? ' chore' : ' chores') + ' this week</div>' : '') + '</div>';
   }).join('');
   var shopHtml = rewards.length ? rewards.map(function(r){
-    var who = KIDS.filter(function(kid){ return (d.kids[kid] || {}).total >= r.points; });
-    return '<div class="rw"><div class="rw-in"><div class="rw-emoji">' + esc(r.emoji) + '</div><div class="rw-name">' + esc(r.name) + '</div>' +
+    var who = KIDS.filter(function(kid){ return availPts(kid) >= r.points; });
+    return '<div class="rw"><div class="rw-in' + (who.length ? ' can' : '') + '" data-reward="' + esc(r.name) + '"><div class="rw-emoji">' + esc(r.emoji) + '</div><div class="rw-name">' + esc(r.name) + '</div>' +
       '<div class="rw-pts">' + r.points + ' pts</div><div class="rw-who">' +
       (who.length ? KIDS.map(function(kid){ return '<span class="mini' + (who.indexOf(kid) < 0 ? ' no' : '') + '" style="' + kidStyle(kid) + '">' + esc(kid[0]) + '</span>'; }).join('') + '<span style="margin-left:4px">can get it</span>'
                   : 'Nobody has enough yet') + '</div></div></div>';
@@ -831,8 +854,13 @@ function renderPoints(){
       '<span class="hist-date">' + esc(shortDate(h.dateIso)) + '</span>' +
       (h.missed ? '<span class="hist-pts miss">Missed</span>' : '<span class="hist-pts' + (h.points < 0 ? ' neg' : '') + '">' + (h.points > 0 ? '+' : '') + h.points + '</span>') + '</div>';
   }).join('') : '<div style="color:var(--muted)">No points yet. Finish a chore that has points to start earning!</div>';
-  $('view-points').innerHTML = '<div class="pt-kids">' + kidsHtml + '</div>' +
-    '<div class="pt-card"><h3>Reward shop</h3><div class="shop">' + shopHtml + '</div></div>' +
+  var pend = d.pending || [];
+  var pendHtml = pend.length ? '<div class="pt-card pend-card"><h3>Waiting for Mom or Dad</h3>' + pend.map(function(p){
+    return '<div class="hist-row" style="' + kidStyle(p.kid) + '"><span class="mini">' + esc(p.kid[0]) + '</span><span class="hist-title">' + esc(p.kid + ': ' + p.title) + '</span>' +
+      '<span class="hist-pts neg">-' + p.points + '</span><button class="rd-cancel" data-id="' + esc(p.id) + '">Cancel</button></div>';
+  }).join('') + '</div>' : '';
+  $('view-points').innerHTML = '<div class="pt-kids">' + kidsHtml + '</div>' + pendHtml +
+    '<div class="pt-card"><h3>Reward shop <span class="rw-hint">Tap a prize to ask for it</span></h3><div class="shop">' + shopHtml + '</div></div>' +
     '<div class="pt-card"><h3>Recent activity</h3>' + histHtml + '</div>';
 }
 
@@ -1122,6 +1150,38 @@ function heartIt(btn){
 // Adding from the board: pick who you are (that's the "Added by"), type, Add.
 var FA_FAMILY = [['Ashley','var(--home)','var(--home-soft)'],['David','var(--kid-David)','var(--kid-David-soft)'],['Anthony','var(--kid-Anthony)','var(--kid-Anthony-soft)'],['Daniel','var(--kid-Daniel)','var(--kid-Daniel-soft)'],['Arabelle','var(--kid-Arabelle)','var(--kid-Arabelle-soft)']];
 var faAdd = { kind:'prayer', who:'' };
+/* ---------- Prizes: a kid asks, a parent OKs (checks the task off) ---------- */
+function availPts(kid){ var k = (state.points && state.points.kids[kid]) || {}; return (k.total || 0) - (k.pending || 0); }
+var rd = { reward:null, kid:'' };
+function openRedeem(name){
+  var r = ((state.points && state.points.rewards) || []).filter(function(x){ return x.name === name; })[0]; if(!r) return;
+  rd = { reward:r, kid:'' };
+  $('rdTitle').textContent = r.emoji + ' ' + r.name + ' · ' + r.points + ' pts';
+  $('rdErr').textContent = '';
+  $('rdWho').innerHTML = FA_FAMILY.filter(function(f){ return KIDS.indexOf(f[0]) >= 0; }).map(function(f){
+    var have = availPts(f[0]), ok = have >= r.points;
+    return '<button data-who="' + f[0] + '"' + (ok ? '' : ' disabled') + ' style="--who:' + f[1] + ';--who-soft:' + f[2] + '">' + f[0] +
+      (ok ? '' : '<small> needs ' + (r.points - have) + ' more</small>') + '</button>';
+  }).join('');
+  $('rdSave').disabled = true; $('rdModal').classList.add('show');
+}
+function closeRedeem(){ $('rdModal').classList.remove('show'); }
+function saveRedeem(){
+  if(!rd.kid || !rd.reward) return;
+  $('rdSave').disabled = true;
+  api({ action:'redeem', kid:rd.kid, reward:rd.reward.name }).then(function(d){
+    if(d && d.points){ state.points = d.points; renderPoints(); }
+    closeRedeem(); toast('Asked! Mom or Dad will OK it 🎉');
+  }).catch(function(e){ $('rdErr').textContent = 'Couldn\'t ask for it: ' + e.message; $('rdSave').disabled = !rd.kid; });
+}
+function cancelRedeemTap(btn){
+  if(!btn.classList.contains('arm')){ btn.classList.add('arm'); btn.textContent = 'Cancel it?'; setTimeout(function(){ if(document.body.contains(btn)){ btn.classList.remove('arm'); btn.textContent = 'Cancel'; } }, 4000); return; }
+  btn.disabled = true;
+  api({ action:'redeemCancel', id:btn.getAttribute('data-id') }).then(function(d){
+    if(d && d.points){ state.points = d.points; renderPoints(); } toast('Prize request cancelled');
+  }).catch(function(e){ btn.disabled = false; toast('Couldn\'t cancel: ' + e.message); });
+}
+
 function openFaAdd(kind){
   faAdd = { kind:kind, who:'' };
   $('faTitle').textContent = kind === 'prayer' ? '🙏 Add a prayer request' : '💛 Add something we\'re grateful for';
@@ -1313,6 +1373,16 @@ function init(){
   $('faText').addEventListener('keydown', function(e){ if(e.key === 'Enter') saveFaAdd(); });
   $('faSave').onclick = saveFaAdd;
   $('faCancel').onclick = closeFaAdd;
+  $('rdCancel').onclick = closeRedeem;
+  $('rdSave').onclick = saveRedeem;
+  $('rdWho').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b || b.disabled) return;
+    rd.kid = b.getAttribute('data-who');
+    Array.prototype.forEach.call($('rdWho').children, function(x){ x.classList.toggle('on', x === b); });
+    $('rdSave').disabled = false; });
+  $('view-points').addEventListener('click', function(e){
+    var c = e.target.closest('.rd-cancel'); if(c){ cancelRedeemTap(c); return; }
+    var r = e.target.closest('.rw-in[data-reward]'); if(r) openRedeem(r.getAttribute('data-reward'));
+  });
   $('recScroll').addEventListener('click', function(e){
     if(e.target.closest('#recMoreBtn')){ state.recLimit += REC_PAGE; renderRecipes(); return; }
     var c = e.target.closest('.rec-card'); if(c) showRecipe(c.getAttribute('data-id'));
