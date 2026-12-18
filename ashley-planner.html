@@ -1533,9 +1533,23 @@
     #weekTasksBody td.week-task-cell.day-collapsed{padding-bottom:0 !important;}
     #weekTasksBody td.week-task-cell.day-collapsed::before{margin-bottom:0 !important;}
   }
+  /* ---- Day view task list (Tasks > Day) ----
+     Its own table class so the Quarter "My Tasks" table (min-width 520px,
+     scrolls sideways) can't size it. Fits the card on a phone, wraps long
+     task names, and turns off iOS text inflation. */
+  .day-tasks-table-wrap{margin-bottom:10px;}
+  .day-tasks-table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:auto;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  .day-tasks-table th{
+    text-align:left;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.05em;color:var(--muted);
+    text-transform:uppercase;padding:6px 8px;border-bottom:1.5px solid var(--border);
+  }
+  .day-tasks-table td{padding:8px;border-bottom:1px solid var(--border);vertical-align:middle;overflow-wrap:anywhere;}
+  .day-tasks-table tr.mt-done td{color:var(--muted);opacity:.7;}
+  .day-tasks-table td.mt-chk-cell{width:32px;}
+  .day-tasks-table td:nth-child(n+3){white-space:nowrap;}
   @media(max-width:640px){
-    #tasksListPanel .my-tasks-table th:nth-child(3),#tasksListPanel .my-tasks-table td:nth-child(3),
-    #tasksListPanel .my-tasks-table th:nth-child(4),#tasksListPanel .my-tasks-table td:nth-child(4){display:none;}
+    /* phone: checkbox + task only (status shows as the checkbox, due is the day itself) */
+    .day-tasks-table th:nth-child(n+3),.day-tasks-table td:nth-child(n+3){display:none;}
   }
   #tasksListPanel > .card-title-row{flex-wrap:nowrap;align-items:flex-start;padding-right:36px;}
   #tasksListMeta{display:flex !important;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;margin-left:auto;}
@@ -2258,8 +2272,8 @@
           <div class="field-inline" id="tasksListMeta"></div>
         </div>
         <div class="push-modal-error" id="tasksListErr"></div>
-        <div class="my-tasks-table-wrap">
-          <table class="my-tasks-table">
+        <div class="day-tasks-table-wrap">
+          <table class="day-tasks-table">
             <thead><tr><th></th><th>Task</th><th>Status</th><th>Project</th><th>Due</th></tr></thead>
             <tbody id="tasksListBody"></tbody>
           </table>
