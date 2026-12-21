@@ -2040,6 +2040,18 @@
                   <span class="target">/ 1700</span>
                 </div>
               </div>
+              <div class="totals-box">
+                <div class="totals-box-label">Carbs</div>
+                <div class="totals-box-value">
+                  <input type="number" id="carbsInputWk" value="0" min="0"><span class="unit">g</span>
+                </div>
+              </div>
+              <div class="totals-box">
+                <div class="totals-box-label">Fat</div>
+                <div class="totals-box-value">
+                  <input type="number" id="fatInputWk" value="0" min="0"><span class="unit">g</span>
+                </div>
+              </div>
             </div>
             <div class="totals-remaining" id="proteinRemainingWk">110g protein remaining</div>
             <div class="totals-remaining" id="caloriesRemainingWk">1700 cal remaining</div>
@@ -2477,6 +2489,18 @@
                   <span class="target">/ 1700</span>
                 </div>
               </div>
+              <div class="totals-box">
+                <div class="totals-box-label">Carbs</div>
+                <div class="totals-box-value">
+                  <input type="number" id="carbsInput" value="0" min="0"><span class="unit">g</span>
+                </div>
+              </div>
+              <div class="totals-box">
+                <div class="totals-box-label">Fat</div>
+                <div class="totals-box-value">
+                  <input type="number" id="fatInput" value="0" min="0"><span class="unit">g</span>
+                </div>
+              </div>
             </div>
             <div class="totals-remaining" id="proteinRemaining">110g protein remaining</div>
             <div class="totals-remaining" id="caloriesRemaining">1700 cal remaining</div>
@@ -2499,7 +2523,7 @@
       </div>
       <div class="card">
         <div class="card-title-row"><div class="card-title" style="font-size:19px;">Meal Log</div></div>
-        <div class="meal-hint">What you actually ate. Your nightly protein and calorie estimate reads this.</div>
+        <div class="meal-hint">What you actually ate. Your nightly protein, calorie, carb and fat estimate reads this.</div>
         <div class="meal-grid-wrap">
           <table class="meal-table" id="mealTable">
             <thead><tr><th></th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th>SAT</th><th>SUN</th></tr></thead>
@@ -3645,6 +3669,8 @@ function defaultDay(){
     water:0,
     protein:0,
     calories:0,
+    carbs:0,
+    fat:0,
     win:'',
     intention:'',
     fewThings:[],
@@ -3915,14 +3941,14 @@ function updateBrowsedQuarterHealthUI(){
 }
 
 
-/* Nightly nutrition estimate: a scheduled Claude job writes protein, calories
-   and nutritionEstimate straight into the day-YYYY-MM-DD row. This tab keeps
+/* Nightly nutrition estimate: a scheduled Claude job writes protein, calories,
+   carbs, fat and nutritionEstimate straight into the day-YYYY-MM-DD row. This tab keeps
    its own copy of the day in memory, so without a check it would write its
    stale copy back on the next save (an edit, or the calendar/HubSpot auto-sync)
    and wipe the estimate. Before every day save, and whenever the tab comes back
-   into view, we ask the server for those three fields and adopt them when the
+   into view, we ask the server for those fields and adopt them when the
    server has a newer estimate, unless she typed her own numbers in this tab. */
-const nutritionEditedLocally = {}; // iso -> true once she types protein/calories here
+const nutritionEditedLocally = {}; // iso -> true once she types protein/calories/carbs/fat here
 function markNutritionEdited(){
   if(currentDayKey) nutritionEditedLocally[currentDayKey.replace('day-','')] = true;
 }
@@ -3940,6 +3966,8 @@ async function mergeServerNutrition(iso, rec){
     if(nutritionEditedLocally[iso]) return false; // she typed while we were fetching
     rec.protein = Number(srv.protein) || 0;
     rec.calories = Number(srv.calories) || 0;
+    rec.carbs = Number(srv.carbs) || 0;
+    rec.fat = Number(srv.fat) || 0;
     rec.nutritionEstimate = srv.nutritionEstimate;
     return true;
   }catch(e){
@@ -3956,6 +3984,21 @@ function refreshNutritionUI(){
   [['caloriesInput','caloriesRemaining'],['caloriesInputWk','caloriesRemainingWk']].forEach(([inId,remId])=>{
     const el=document.getElementById(inId); if(el && document.activeElement!==el) el.value=dayData.calories;
     const rem=document.getElementById(remId); if(rem) rem.textContent=Math.max(0, CALORIE_TARGET-dayData.calories)+' cal remaining';
+  });
+  ['carbs','fat'].forEach(k=>['','Wk'].forEach(suf=>{
+    const el=document.getElementById(k+'Input'+suf); if(el && document.activeElement!==el) el.value=dayData[k]||0;
+  }));
+}
+/* Carbs and fat have no daily target, so they're plain inputs (no "remaining" line). */
+function wireMacroInputs(suf){
+  ['carbs','fat'].forEach(k=>{
+    const el=document.getElementById(k+'Input'+suf);
+    if(!el) return;
+    if(document.activeElement !== el) el.value = dayData[k]||0;
+    el.oninput=()=>{
+      dayData[k] = Math.max(0, parseInt(el.value,10)||0); markNutritionEdited();
+      saveDayDebounced();
+    };
   });
 }
 async function checkCurrentDayNutrition(){
@@ -5127,6 +5170,7 @@ function renderWeekendDay(){
     saveDayDebounced();
   };
   document.getElementById('caloriesRemainingWk').textContent = Math.max(0, CALORIE_TARGET-dayData.calories)+' cal remaining';
+  wireMacroInputs('Wk');
 
   const winEl = document.getElementById('dailyWinWk');
   if(document.activeElement !== winEl) winEl.value = dayData.win;
@@ -5280,6 +5324,7 @@ function renderTodayMealsCard(){
     saveDayDebounced();
   };
   document.getElementById('caloriesRemaining').textContent = Math.max(0, CALORIE_TARGET-dayData.calories)+' cal remaining';
+  wireMacroInputs('');
 
 }
 function renderDayMealsTable(containerId){
@@ -7717,12 +7762,12 @@ async function renderBodyStats(box, seq){
   if(bodyMode!=='week'){ await renderVitalsCard(box, fromIso, toIso, seq); if(seq!==bodyLoadSeq) return; }
 
   // Food & water averages from the day records
-  const sums={water:0,protein:0,calories:0}, cnt={water:0,protein:0,calories:0};
-  Object.values(days).forEach(r=>{ ['water','protein','calories'].forEach(k=>{ const v=parseFloat(r&&r[k]); if(v>0){ sums[k]+=v; cnt[k]++; } }); });
+  const sums={water:0,protein:0,calories:0,carbs:0,fat:0}, cnt={water:0,protein:0,calories:0,carbs:0,fat:0};
+  Object.values(days).forEach(r=>{ ['water','protein','calories','carbs','fat'].forEach(k=>{ const v=parseFloat(r&&r[k]); if(v>0){ sums[k]+=v; cnt[k]++; } }); });
   const nut=document.createElement('div'); nut.className='card';
   nut.innerHTML='<div class="card-title-row"><div class="card-title" style="font-size:19px;">Daily averages</div><div class="field-inline">from your Day view</div></div><div class="totals-grid cols-3"></div>';
   const g=nut.querySelector('.totals-grid');
-  [['water','Water','cups',1],['protein','Protein eaten','g',0],['calories','Calories','cal',0]].forEach(([k,l,u,dec])=>{
+  [['water','Water','cups',1],['protein','Protein eaten','g',0],['calories','Calories','cal',0],['carbs','Carbs','g',0],['fat','Fat','g',0]].forEach(([k,l,u,dec])=>{
     const bx=document.createElement('div'); bx.className='totals-box';
     bx.innerHTML='<div class="totals-box-label"></div><div class="totals-box-value"></div>';
     bx.querySelector('.totals-box-label').textContent=l;
