@@ -2044,17 +2044,21 @@
                 <div class="totals-box-label">Carbs</div>
                 <div class="totals-box-value">
                   <input type="number" id="carbsInputWk" value="0" min="0"><span class="unit">g</span>
+                  <span class="target">/ 150g</span>
                 </div>
               </div>
               <div class="totals-box">
                 <div class="totals-box-label">Fat</div>
                 <div class="totals-box-value">
                   <input type="number" id="fatInputWk" value="0" min="0"><span class="unit">g</span>
+                  <span class="target">/ 70g</span>
                 </div>
               </div>
             </div>
             <div class="totals-remaining" id="proteinRemainingWk">110g protein remaining</div>
             <div class="totals-remaining" id="caloriesRemainingWk">1700 cal remaining</div>
+            <div class="totals-remaining" id="carbsRemainingWk">150g carbs remaining</div>
+            <div class="totals-remaining" id="fatRemainingWk">70g fat remaining</div>
           </div>
         </div>
       </div>
@@ -2493,17 +2497,21 @@
                 <div class="totals-box-label">Carbs</div>
                 <div class="totals-box-value">
                   <input type="number" id="carbsInput" value="0" min="0"><span class="unit">g</span>
+                  <span class="target">/ 150g</span>
                 </div>
               </div>
               <div class="totals-box">
                 <div class="totals-box-label">Fat</div>
                 <div class="totals-box-value">
                   <input type="number" id="fatInput" value="0" min="0"><span class="unit">g</span>
+                  <span class="target">/ 70g</span>
                 </div>
               </div>
             </div>
             <div class="totals-remaining" id="proteinRemaining">110g protein remaining</div>
             <div class="totals-remaining" id="caloriesRemaining">1700 cal remaining</div>
+            <div class="totals-remaining" id="carbsRemaining">150g carbs remaining</div>
+            <div class="totals-remaining" id="fatRemaining">70g fat remaining</div>
           </div>
         </div>
       </div>
@@ -3636,6 +3644,7 @@ const CATS = [
 const HOURS = ['6','7','8','9','10','11','12','1','2','3','4','5','6','7','8','9'];
 const PROTEIN_TARGET = 110; // grams/day
 const CALORIE_TARGET = 1700; // kcal/day
+const MACRO_TARGETS = { carbs:150, fat:70 }; // grams/day (Ashley, Dec 22 2026)
 const MEAL_ROWS = ['breakfast','lunch','dinner','snacks'];
 const WEEK_DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
 
@@ -3987,9 +3996,14 @@ function refreshNutritionUI(){
   });
   ['carbs','fat'].forEach(k=>['','Wk'].forEach(suf=>{
     const el=document.getElementById(k+'Input'+suf); if(el && document.activeElement!==el) el.value=dayData[k]||0;
+    renderMacroRemaining(k, suf);
   }));
 }
-/* Carbs and fat have no daily target, so they're plain inputs (no "remaining" line). */
+/* Carbs and fat: inputs plus a "remaining" line against MACRO_TARGETS. */
+function renderMacroRemaining(k, suf){
+  const rem=document.getElementById(k+'Remaining'+suf);
+  if(rem) rem.textContent=Math.max(0, MACRO_TARGETS[k]-(dayData[k]||0))+'g '+k+' remaining';
+}
 function wireMacroInputs(suf){
   ['carbs','fat'].forEach(k=>{
     const el=document.getElementById(k+'Input'+suf);
@@ -3997,8 +4011,10 @@ function wireMacroInputs(suf){
     if(document.activeElement !== el) el.value = dayData[k]||0;
     el.oninput=()=>{
       dayData[k] = Math.max(0, parseInt(el.value,10)||0); markNutritionEdited();
+      renderMacroRemaining(k, suf);
       saveDayDebounced();
     };
+    renderMacroRemaining(k, suf);
   });
 }
 async function checkCurrentDayNutrition(){
